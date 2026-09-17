@@ -34,6 +34,13 @@ This app helps students monitor their attendance, predict risk of "defaulting" (
 
 ---
 
+## System Architecture
+
+The following diagram illustrates the overall workflow and architecture of NSync, including attendance data flow, authentication, application components, result and resource management, and the Supabase edge-function boundary.
+
+![NSync System Architecture](SS/diagram.png)
+
+---
 ## Quick Start (development)
 
 Prerequisites: install the Flutter SDK (stable channel) and set up an emulator or connect a device.
