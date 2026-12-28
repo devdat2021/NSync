@@ -1,5 +1,8 @@
 # NSync: Attendance tracker
 
+> [!NOTE]
+> The `web-version` branch contains the code for deploying NSync as a website. Use `main` for native app development.
+
 A Flutter application that helps students monitor attendance, identify attendance risks early, and plan corrective actions to remain compliant with institutional attendance requirements.
 
 ## Purpose
