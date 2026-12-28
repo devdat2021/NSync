@@ -51,17 +51,17 @@ class _MyHomePageState extends State<HomePage> {
     _showUpdateDialog(update);
   }
 
-  Future<void> _loadAttendance() async {
+  Future<void> _loadAttendance({bool force = false}) async {
     final cache = LocalCache();
     final shouldRefresh = await cache.shouldRefreshAttendance();
-    final update = await LocalCache.getAttendanceLastUpdated();
 
-    if (shouldRefresh) {
+    if (force || shouldRefresh) {
       // your existing API call that saves via LocalCache.saveAttendance(...)
       await _fetchAndSaveAttendance();
-      await AnalyticsService.logAttendanceRefresh(forced: false);
+      if (!force) await AnalyticsService.logAttendanceRefresh(forced: false);
     }
 
+    final update = await LocalCache.getAttendanceLastUpdated();
     final courses = await LocalCache.getParsedCourses();
     if (!mounted) return;
     setState(() {
@@ -115,22 +115,14 @@ class _MyHomePageState extends State<HomePage> {
   }
 
   Future<void> _fetchAndSaveAttendance() async {
-    final reg = await CredentialVault.getRegno();
-    final pass = await CredentialVault.getPassword();
-    final api = PortalApi();
-    bool success = false;
+    final api = PortalApi.active;
+    if (api == null) return;
     try {
-      success = await api.login(regno: reg ?? '', password: pass ?? '');
-    } catch (e) {
-      success = false;
-    }
-    if (success) {
       final attendance = await api.fetchAttendance();
-      await LocalCache.saveAttendance(attendance.data);
-    } else {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('Error refreshing data')));
+      if (mounted && PortalApi.active == api)
+        await LocalCache.saveAttendance(attendance);
+    } catch (error) {
+      if (mounted) handlePortalError(context, error);
     }
   }
 
@@ -147,8 +139,10 @@ class _MyHomePageState extends State<HomePage> {
     ScaffoldMessenger.of(
       context,
     ).showSnackBar(const SnackBar(content: Text('Logging off..')));
-    CredentialVault.clearCredentials();
-    LocalCache.clearCache();
+    PortalApi.active = null;
+    await CredentialVault.clearCredentials();
+    await LocalCache.clearCache();
+    if (!mounted) return;
     Navigator.pushReplacement(
       context,
       MaterialPageRoute(builder: (_) => const LoginScreen()),
@@ -203,7 +197,7 @@ class _MyHomePageState extends State<HomePage> {
         return AttendanceView(
           onRefresh: () async {
             await AnalyticsService.logAttendanceRefresh(forced: true);
-            await _loadAttendance();
+            await _loadAttendance(force: true);
           },
           courses: _Courses,
           topChildren: [

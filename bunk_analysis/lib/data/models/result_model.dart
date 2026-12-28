@@ -1,4 +1,5 @@
 class SemesterSummary {
+  final String degree;
   final String examNo; // "D-2026-1"
   final String examName; // "Fourth Semester"
   final String examDate; // "MAY 2026"
@@ -6,6 +7,7 @@ class SemesterSummary {
   final String overallClass; // "Pass"
 
   const SemesterSummary({
+    this.degree = '',
     required this.examNo,
     required this.examName,
     required this.examDate,
@@ -19,7 +21,8 @@ class SemesterSummary {
       ' — ',
     );
     return SemesterSummary(
-      examNo: json['year'] ?? '',
+      degree: json['degree']?.toString().trim() ?? '',
+      examNo: (json['examno'] ?? json['year'] ?? '').toString(),
       examName: examNameRaw,
       examDate: json['examdate'] ?? '',
       resultDate: json['resultdate'] ?? '',

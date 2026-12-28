@@ -1,3 +1,6 @@
+import '../../core/security/access_control.dart';
+import 'block_access.dart';
+import 'widgets/portal_verification.dart';
 import 'package:flutter/material.dart';
 import '../../core/security/credential_vault.dart';
 import '../../data/providers/portal_scrapper.dart';
@@ -36,38 +39,50 @@ class _LoginScreenState extends State<LoginScreen> {
     final regno = _regnoController.text.trim();
     final password = _passwordController.text;
     final api = PortalApi();
-    bool success = false;
     try {
-      success = await api.login(regno: regno, password: password);
-    } catch (e) {
-      success = false;
-    }
-
-    setState(() => _isLoading = false);
-
-    if (success) {
-      await AnalyticsService.logLogin();
-      await CredentialVault.saveCredentials(regno: regno, password: password);
+      final success = await verifyPortalLogin(context, api, regno, password);
+      if (!mounted || success == null) return;
+      if (!success) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Check your credentials and verification code.'),
+          ),
+        );
+        return;
+      }
+      if (await AccessControlService.isBlocked(regno)) {
+        await CredentialVault.clearCredentials();
+        if (!mounted) return;
+        Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(builder: (_) => const BlockAccessScreen()),
+        );
+        return;
+      }
       final profile = await api.profile();
       final attendance = await api.fetchAttendance();
-      await LocalCache.saveProfile(profile.data);
-      await LocalCache.saveAttendance(attendance.data);
-
+      await PortalApi.forgetSession();
+      await LocalCache.saveProfile(profile);
+      await LocalCache.saveAttendance(attendance);
+      await CredentialVault.saveCredentials(regno: regno, password: password);
+      await api.rememberSession(regno, profile['strRegno']);
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('Login successful')));
+      PortalApi.active = api;
+      AnalyticsService.logLogin();
       Navigator.pushReplacement(
         context,
         MaterialPageRoute(builder: (_) => const HomePage(title: 'NSync')),
       );
-    } else {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Invalid registration number or password'),
-        ),
-      );
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Could not complete sign-in. Please try again.'),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
     }
   }
 
@@ -474,4 +489,25 @@ class _InputField extends StatelessWidget {
       ),
     );
   }
+}
+
+void handlePortalError(BuildContext context, Object error) {
+  final expired = error is PortalSessionExpired;
+  if (expired) {
+    PortalApi.active = null;
+    PortalApi.forgetSession();
+    Navigator.of(context).pushAndRemoveUntil(
+      MaterialPageRoute(builder: (_) => const LoginScreen()),
+      (_) => false,
+    );
+  }
+  ScaffoldMessenger.of(context).showSnackBar(
+    SnackBar(
+      content: Text(
+        expired
+            ? 'Session expired. Please sign in again.'
+            : 'Could not refresh portal data. Please try again.',
+      ),
+    ),
+  );
 }
