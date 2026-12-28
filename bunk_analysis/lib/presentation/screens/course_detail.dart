@@ -80,6 +80,7 @@ class _CourseDetailScreenState extends State<CourseDetailScreen> {
   Widget build(BuildContext context) {
     final c = AppColorSchemeExt.of(context);
     final course = widget.course;
+    final desktop = MediaQuery.sizeOf(context).width >= 1100;
 
     return Scaffold(
       backgroundColor: c.pageBg,
@@ -171,84 +172,137 @@ class _CourseDetailScreenState extends State<CourseDetailScreen> {
           SliverPadding(
             padding: const EdgeInsets.fromLTRB(16, 20, 16, 40),
             sliver: SliverList(
-              delegate: SliverChildListDelegate([
-                // ── Big stat card ─────────────────────────────────
-                _StatCard(
-                  course: course,
-                  simAttended: _simAttended,
-                  simTotal: _simTotal,
-                  simPct: _simPct,
-                  simSafe: _simSafe,
-                  isDirty: _isDirty,
-                  c: c,
-                ),
-
-                const SizedBox(height: 12),
-
-                // ── Status banner ─────────────────────────────────
-                _StatusBanner(
-                  simSafe: _simSafe,
-                  bunkable: _bunkable,
-                  mustAttend: _mustAttend,
-                  c: c,
-                  simWarning: _simWarning, // ← add
-                  simAtRisk: _simAtRisk,
-                  classesToClearPenalty: _classesToClearPenalty,
-                ),
-
-                const SizedBox(height: 24),
-
-                // ── Simulator ─────────────────────────────────────
-                _SectionLabel(label: 'SIMULATE', c: c),
-                const SizedBox(height: 10),
-
-                _SimCard(
-                  label: 'Attend future classes',
-                  sublabel: 'You show up — what happens?',
-                  icon: Icons.check_circle_outline_rounded,
-                  iconColor: c.accentGreen,
-                  onAdd: () => _attendMore(1),
-                  onSubtract: () {
-                    if (_simAttended > widget.course.attended &&
-                        _simTotal > widget.course.total) {
-                      _attendMore(-1);
-                    }
-                  },
-                  count: _simAttended - widget.course.attended,
-                  c: c,
-                ),
-
-                const SizedBox(height: 10),
-
-                _SimCard(
-                  label: 'Bunk future classes',
-                  sublabel: 'You skip — how bad does it get?',
-                  icon: Icons.cancel_outlined,
-                  iconColor: c.accentRed,
-                  onAdd: () => _bunkMore(1),
-                  onSubtract: () {
-                    if (_simTotal - _simAttended >
-                        widget.course.total - widget.course.attended) {
-                      _bunkMore(-1);
-                    }
-                  },
-                  count:
-                      (_simTotal - _simAttended) -
-                      (widget.course.total - widget.course.attended),
-                  c: c,
-                ),
-
-                const SizedBox(height: 24),
-
-                // ── Quick sim chips ───────────────────────────────
-                _SectionLabel(label: 'QUICK SIMULATE', c: c),
-                const SizedBox(height: 10),
-                _QuickChips(onAttend: _attendMore, onBunk: _bunkMore, c: c),
-              ]),
+              delegate: SliverChildListDelegate(
+                desktop
+                    ? [_buildDesktopLayout(course, c)]
+                    : [
+                        _StatCard(
+                          course: course,
+                          simAttended: _simAttended,
+                          simTotal: _simTotal,
+                          simPct: _simPct,
+                          simSafe: _simSafe,
+                          isDirty: _isDirty,
+                          c: c,
+                        ),
+                        const SizedBox(height: 12),
+                        _StatusBanner(
+                          simSafe: _simSafe,
+                          bunkable: _bunkable,
+                          mustAttend: _mustAttend,
+                          c: c,
+                          simWarning: _simWarning,
+                          simAtRisk: _simAtRisk,
+                          classesToClearPenalty: _classesToClearPenalty,
+                        ),
+                        const SizedBox(height: 24),
+                        _SectionLabel(label: 'SIMULATE', c: c),
+                        const SizedBox(height: 10),
+                        _buildAttendSimulator(c),
+                        const SizedBox(height: 10),
+                        _buildBunkSimulator(c),
+                        const SizedBox(height: 24),
+                        _SectionLabel(label: 'QUICK SIMULATE', c: c),
+                        const SizedBox(height: 10),
+                        _QuickChips(
+                          onAttend: _attendMore,
+                          onBunk: _bunkMore,
+                          c: c,
+                        ),
+                      ],
+              ),
             ),
           ),
         ],
       ),
+    );
+  }
+
+  Widget _buildDesktopLayout(CourseData course, AppColorSchemeExt c) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(
+          child: Column(
+            children: [
+              _StatCard(
+                course: course,
+                simAttended: _simAttended,
+                simTotal: _simTotal,
+                simPct: _simPct,
+                simSafe: _simSafe,
+                isDirty: _isDirty,
+                c: c,
+              ),
+              const SizedBox(height: 12),
+              _StatusBanner(
+                simSafe: _simSafe,
+                bunkable: _bunkable,
+                mustAttend: _mustAttend,
+                c: c,
+                simWarning: _simWarning,
+                simAtRisk: _simAtRisk,
+                classesToClearPenalty: _classesToClearPenalty,
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(width: 16),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _SectionLabel(label: 'SIMULATE', c: c),
+              const SizedBox(height: 10),
+              _buildAttendSimulator(c),
+              const SizedBox(height: 10),
+              _buildBunkSimulator(c),
+              const SizedBox(height: 24),
+              _SectionLabel(label: 'QUICK SIMULATE', c: c),
+              const SizedBox(height: 10),
+              _QuickChips(onAttend: _attendMore, onBunk: _bunkMore, c: c),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildAttendSimulator(AppColorSchemeExt c) {
+    return _SimCard(
+      label: 'Attend future classes',
+      sublabel: 'You show up — what happens?',
+      icon: Icons.check_circle_outline_rounded,
+      iconColor: c.accentGreen,
+      onAdd: () => _attendMore(1),
+      onSubtract: () {
+        if (_simAttended > widget.course.attended &&
+            _simTotal > widget.course.total) {
+          _attendMore(-1);
+        }
+      },
+      count: _simAttended - widget.course.attended,
+      c: c,
+    );
+  }
+
+  Widget _buildBunkSimulator(AppColorSchemeExt c) {
+    return _SimCard(
+      label: 'Bunk future classes',
+      sublabel: 'You skip — how bad does it get?',
+      icon: Icons.cancel_outlined,
+      iconColor: c.accentRed,
+      onAdd: () => _bunkMore(1),
+      onSubtract: () {
+        if (_simTotal - _simAttended >
+            widget.course.total - widget.course.attended) {
+          _bunkMore(-1);
+        }
+      },
+      count:
+          (_simTotal - _simAttended) -
+          (widget.course.total - widget.course.attended),
+      c: c,
     );
   }
 }

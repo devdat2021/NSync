@@ -1,14 +1,17 @@
 import 'dart:convert';
+import 'package:flutter/foundation.dart';
 import 'package:intl/intl.dart';
 import 'package:dio/dio.dart';
 import 'package:dio_cookie_manager/dio_cookie_manager.dart';
 import 'package:cookie_jar/cookie_jar.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import '../models/result_model.dart';
 import '../repositories/result_data.dart';
 import '../../core/security/credential_vault.dart';
 
 class PortalApi {
   late Dio dio;
+  String? _webPortalCookie;
 
   PortalApi() {
     dio = Dio(
@@ -18,17 +21,27 @@ class PortalApi {
       ),
     );
 
-    dio.interceptors.add(CookieManager(CookieJar()));
+    if (!kIsWeb) {
+      dio.interceptors.add(CookieManager(CookieJar()));
+    }
   }
 
   Future<bool> login({required String regno, required String password}) async {
     try {
-      final response = await dio.post(
-        '/signin.php',
-        data: {'regno': regno, 'passwd': password},
-      );
-
-      final dynamic resp = response.data;
+      final dynamic resp;
+      if (kIsWeb) {
+        resp = await _webRequest({
+          'action': 'login',
+          'regno': regno,
+          'password': password,
+        });
+      } else {
+        final response = await dio.post(
+          '/signin.php',
+          data: {'regno': regno, 'passwd': password},
+        );
+        resp = response.data;
+      }
 
       Map<String, dynamic>? map;
 
@@ -76,11 +89,30 @@ class PortalApi {
   }
 
   Future<Response> profile() async {
+    if (kIsWeb) {
+      return Response(
+        data: await _webRequest({
+          'action': 'profile',
+          'cookie': _webPortalCookie,
+        }),
+        requestOptions: RequestOptions(path: '/src/profile.php'),
+      );
+    }
     return await dio.post('/src/profile.php');
   }
 
   Future<Response> fetchAttendance() async {
     String today = DateFormat('yyyy-MM-dd').format(DateTime.now());
+    if (kIsWeb) {
+      return Response(
+        data: await _webRequest({
+          'action': 'attendance',
+          'cookie': _webPortalCookie,
+          'date': today,
+        }),
+        requestOptions: RequestOptions(path: '/app.php'),
+      );
+    }
     return await dio.get(
       '/app.php',
       queryParameters: {
@@ -89,6 +121,28 @@ class PortalApi {
         'date': today,
       },
     );
+  }
+
+  Future<dynamic> _webRequest(Map<String, dynamic> body) async {
+    final response = await Supabase.instance.client.functions.invoke(
+      'portal-proxy',
+      body: body,
+    );
+    final envelope = Map<String, dynamic>.from(response.data as Map);
+    final cookie = envelope['cookie'];
+    if (cookie is String && cookie.isNotEmpty) {
+      _webPortalCookie = cookie;
+    }
+
+    final rawBody = envelope['body'];
+    if (rawBody is String) {
+      try {
+        return jsonDecode(rawBody);
+      } catch (_) {
+        return rawBody;
+      }
+    }
+    return rawBody;
   }
 
   // Future<List<SemesterSummary>> fetchAllResults(String usn) async {
@@ -107,6 +161,15 @@ class PortalApi {
   //   return data.map((e) => SemesterSummary.fromJson(e)).toList();
   // }
   Future<List<SemesterSummary>> fetchAllResults() async {
+    if (kIsWeb) {
+      final response = await _webRequest({
+        'action': 'results',
+        'cookie': _webPortalCookie,
+        'registrationNumber': await CredentialVault.getRegno(),
+      });
+      final data = response['data'] as List<dynamic>;
+      return data.map((e) => SemesterSummary.fromJson(e)).toList();
+    }
     // final response = await dio.get('/src/results_new.php?a=getResAll');
 
     // print(response.data);
@@ -142,6 +205,16 @@ class PortalApi {
     String examNo,
     String regno,
   ) async {
+    if (kIsWeb) {
+      final response = await _webRequest({
+        'action': 'result-detail',
+        'cookie': _webPortalCookie,
+        'examNo': examNo,
+        'registrationNumber': regno,
+      });
+      final data = response['data'] as Map<String, dynamic>;
+      return parseSubjectResults(data);
+    }
     final response = await dio.get(
       '/src/results_new.php?a=getResDet&examno=$examNo&regno=$regno',
     );

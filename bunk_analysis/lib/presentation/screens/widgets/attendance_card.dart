@@ -19,41 +19,63 @@ class AttendanceView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = AppColorSchemeExt.of(context);
-    return RefreshIndicator(
-      onRefresh: onRefresh,
-      color: c.accentGreen,
-      backgroundColor: c.surfaceBg,
-      child: CustomScrollView(
-        slivers: [
-          for (final child in topChildren) SliverToBoxAdapter(child: child),
-          SliverPadding(
-            padding: EdgeInsets.fromLTRB(
-              16,
-              topChildren.isEmpty ? 16 : 8,
-              16,
-              32,
-            ),
-            sliver: SliverList(
-              delegate: SliverChildBuilderDelegate(
-                (context, index) => CourseTile(
-                  course: courses[index],
-                  onTap: () {
-                    AnalyticsService.logCourseDetailView(courses[index].code);
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) =>
-                            CourseDetailScreen(course: courses[index]),
-                      ),
-                    );
-                  },
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final desktop = constraints.maxWidth >= 900;
+        return RefreshIndicator(
+          onRefresh: onRefresh,
+          color: c.accentGreen,
+          backgroundColor: c.surfaceBg,
+          child: CustomScrollView(
+            slivers: [
+              for (final child in topChildren) SliverToBoxAdapter(child: child),
+              SliverPadding(
+                padding: EdgeInsets.fromLTRB(
+                  desktop ? 28 : 16,
+                  topChildren.isEmpty ? 16 : 8,
+                  desktop ? 28 : 16,
+                  32,
                 ),
-                childCount: courses.length,
+                sliver: desktop
+                    ? SliverGrid(
+                        delegate: SliverChildBuilderDelegate(
+                          (context, index) =>
+                              _buildCourseTile(context, courses[index]),
+                          childCount: courses.length,
+                        ),
+                        gridDelegate:
+                            const SliverGridDelegateWithMaxCrossAxisExtent(
+                              maxCrossAxisExtent: 560,
+                              mainAxisExtent: 210,
+                              crossAxisSpacing: 14,
+                              mainAxisSpacing: 14,
+                            ),
+                      )
+                    : SliverList(
+                        delegate: SliverChildBuilderDelegate(
+                          (context, index) =>
+                              _buildCourseTile(context, courses[index]),
+                          childCount: courses.length,
+                        ),
+                      ),
               ),
-            ),
+            ],
           ),
-        ],
-      ),
+        );
+      },
+    );
+  }
+
+  Widget _buildCourseTile(BuildContext context, CourseData course) {
+    return CourseTile(
+      course: course,
+      onTap: () {
+        AnalyticsService.logCourseDetailView(course.code);
+        Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => CourseDetailScreen(course: course)),
+        );
+      },
     );
   }
 }

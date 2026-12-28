@@ -1,6 +1,7 @@
 // lib/presentation/screens/resources_view.dart
 
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../core/constants/app_colors.dart';
 import '../../data/models/resources.dart';
@@ -71,12 +72,16 @@ class _ResourcesViewState extends State<ResourcesView> {
       return;
     }
 
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (_) => PdfViewerScreen(url: url, title: r.title),
-      ),
-    );
+    if (kIsWeb) {
+      await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
+    } else {
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => PdfViewerScreen(url: url, title: r.title),
+        ),
+      );
+    }
   }
 
   // Search filter in ResourcesView:

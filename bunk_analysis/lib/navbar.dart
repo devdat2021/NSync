@@ -4,6 +4,7 @@ import 'package:flutter/gestures.dart';
 import 'presentation/screens/settings.dart';
 import 'presentation/screens/results.dart';
 import 'presentation/screens/profile.dart';
+import 'utils/student_photo.dart';
 import 'core/constants/app_colors.dart';
 
 class CustomSideBar extends StatelessWidget {
@@ -175,8 +176,7 @@ class CustomSideBar extends StatelessWidget {
   Widget _buildProfileSection(BuildContext context) {
     final c = AppColorSchemeExt.of(context);
 
-    final profileImageUrl =
-        "https://university-student-photos.s3.ap-south-1.amazonaws.com/049/student_photos/$usn.JPG";
+    final profileImageUrl = studentPhotoUrl(usn);
 
     return Container(
       margin: const EdgeInsets.all(16),

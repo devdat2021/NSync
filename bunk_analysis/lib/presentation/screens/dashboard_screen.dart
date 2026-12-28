@@ -13,6 +13,8 @@ import '../../presentation/screens/widgets/overall_stats.dart';
 import '../../presentation/screens/widgets/resources_card.dart';
 import '../../utils/analytics.dart';
 import '../../utils/update_alert.dart';
+import 'results.dart';
+import 'settings.dart';
 
 // ─── Placeholder courses ──────────────────────────────────────────────────────
 
@@ -142,8 +144,16 @@ class _MyHomePageState extends State<HomePage> {
   }
 
   void _handleLogout() async {
+    await _logout(closeDrawer: true);
+  }
+
+  void _performLogout() async {
+    await _logout(closeDrawer: false);
+  }
+
+  Future<void> _logout({required bool closeDrawer}) async {
     await AnalyticsService.logLogout();
-    Navigator.of(context).pop();
+    if (closeDrawer) Navigator.of(context).pop();
     ScaffoldMessenger.of(
       context,
     ).showSnackBar(const SnackBar(content: Text('Logging off..')));
@@ -166,16 +176,19 @@ class _MyHomePageState extends State<HomePage> {
   @override
   Widget build(BuildContext context) {
     final c = AppColorSchemeExt.of(context);
+    final desktop = MediaQuery.sizeOf(context).width >= 1100;
     return Scaffold(
       backgroundColor: c.pageBg,
-      drawer: CustomSideBar(
-        userName: userName,
-        userEmail: email,
-        userMobile: regno,
-        usn: usn,
-        onSectionSelected: _selectSection,
-        onLogout: _handleLogout,
-      ),
+      drawer: desktop
+          ? null
+          : CustomSideBar(
+              userName: userName,
+              userEmail: email,
+              userMobile: regno,
+              usn: usn,
+              onSectionSelected: _selectSection,
+              onLogout: _handleLogout,
+            ),
       appBar: AppBar(
         backgroundColor: c.surfaceBg,
         foregroundColor: c.textPrimary,
@@ -197,6 +210,35 @@ class _MyHomePageState extends State<HomePage> {
   Widget _buildBody() {
     final c = AppColorSchemeExt.of(context);
 
+    if (MediaQuery.sizeOf(context).width >= 1100) {
+      return Row(
+        children: [
+          _DesktopNavigation(
+            userName: userName,
+            userEmail: email,
+            selectedSection: _selectedSection,
+            onSectionSelected: (section) {
+              setState(() => _selectedSection = section);
+            },
+            onResults: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const ResultsScreen()),
+            ),
+            onSettings: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const SettingsScreen()),
+            ),
+            onLogout: _performLogout,
+          ),
+          Expanded(child: _buildHomeContent(c)),
+        ],
+      );
+    }
+
+    return _buildHomeContent(c);
+  }
+
+  Widget _buildHomeContent(AppColorSchemeExt c) {
     // Swap content based on selected sidebar section
     switch (_selectedSection) {
       case 'Home':
@@ -258,5 +300,170 @@ class _MyHomePageState extends State<HomePage> {
           ),
         );
     }
+  }
+}
+
+class _DesktopNavigation extends StatelessWidget {
+  final String userName;
+  final String userEmail;
+  final String selectedSection;
+  final ValueChanged<String> onSectionSelected;
+  final VoidCallback onResults;
+  final VoidCallback onSettings;
+  final VoidCallback onLogout;
+
+  const _DesktopNavigation({
+    required this.userName,
+    required this.userEmail,
+    required this.selectedSection,
+    required this.onSectionSelected,
+    required this.onResults,
+    required this.onSettings,
+    required this.onLogout,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final c = AppColorSchemeExt.of(context);
+    return Container(
+      width: 232,
+      decoration: BoxDecoration(
+        color: c.surfaceBg,
+        border: Border(right: BorderSide(color: c.surfaceBorder)),
+      ),
+      child: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 20, 16, 16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    width: 34,
+                    height: 34,
+                    padding: const EdgeInsets.all(5),
+                    decoration: BoxDecoration(
+                      color: c.accentGreen.withOpacity(0.12),
+                      borderRadius: BorderRadius.circular(AppDimens.radiusMd),
+                    ),
+                    child: Image.asset('assets/images/logo.png'),
+                  ),
+                  const SizedBox(width: 10),
+                  Text(
+                    'NSync',
+                    style: TextStyle(
+                      color: c.textPrimary,
+                      fontSize: 19,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 30),
+              Text(
+                'WORKSPACE',
+                style: TextStyle(
+                  color: c.textSubtle,
+                  fontSize: 10,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 1.4,
+                ),
+              ),
+              const SizedBox(height: 8),
+              _navItem(
+                context,
+                icon: Icons.grid_view_rounded,
+                label: 'Overview',
+                selected: selectedSection == 'Home',
+                onTap: () => onSectionSelected('Home'),
+              ),
+              _navItem(
+                context,
+                icon: Icons.assessment_outlined,
+                label: 'Results',
+                onTap: onResults,
+              ),
+              _navItem(
+                context,
+                icon: Icons.settings_outlined,
+                label: 'Settings',
+                onTap: onSettings,
+              ),
+              const Spacer(),
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: c.pageBg,
+                  borderRadius: BorderRadius.circular(AppDimens.radiusMd),
+                  border: Border.all(color: c.surfaceBorder),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      userName.isEmpty ? 'Student' : userName,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: c.textPrimary,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      userEmail,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(color: c.textMuted, fontSize: 11),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 8),
+              _navItem(
+                context,
+                icon: Icons.logout_rounded,
+                label: 'Log out',
+                color: c.accentRed,
+                onTap: onLogout,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _navItem(
+    BuildContext context, {
+    required IconData icon,
+    required String label,
+    required VoidCallback onTap,
+    bool selected = false,
+    Color? color,
+  }) {
+    final c = AppColorSchemeExt.of(context);
+    final itemColor = color ?? (selected ? c.accentGreen : c.textMuted);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 4),
+      child: ListTile(
+        dense: true,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppDimens.radiusMd),
+        ),
+        tileColor: selected ? c.accentGreen.withOpacity(0.1) : null,
+        leading: Icon(icon, size: 19, color: itemColor),
+        title: Text(
+          label,
+          style: TextStyle(
+            color: itemColor,
+            fontSize: 13,
+            fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+          ),
+        ),
+        onTap: onTap,
+      ),
+    );
   }
 }

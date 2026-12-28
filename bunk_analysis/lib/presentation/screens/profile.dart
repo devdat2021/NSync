@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import '../../core/constants/app_colors.dart';
 import '../../data/repositories/attendance_data.dart';
+import '../../utils/student_photo.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -84,7 +85,10 @@ class _ProfileBody extends StatelessWidget {
       children: [
         // ── Avatar + name hero ─────────────────────────────────────────
         _AvatarHero(
-          photoUrl: _get('photopath'),
+          photoUrl: studentPhotoUrl(
+            _get('strRegno', ''),
+            fallback: _get('photopath', ''),
+          ),
           name: _get('fname'),
           usn: _get('strRegno'),
           degree: _get('degree'),

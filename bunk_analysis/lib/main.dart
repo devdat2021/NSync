@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'presentation/screens/gatekeeper.dart';
+import 'presentation/screens/startup_router.dart';
 import 'core/constants/app_colors.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'firebase_options.dart';
@@ -34,7 +34,7 @@ class MyApp extends StatelessWidget {
         theme: AppTheme.light,
         darkTheme: AppTheme.dark,
         themeMode: mode,
-        home: SplashGatekeeper(),
+        home: const StartupRouter(),
       ),
     );
   }
