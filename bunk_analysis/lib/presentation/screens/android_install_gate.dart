@@ -3,145 +3,160 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../core/constants/app_colors.dart';
 
 const androidDownloadUrl =
-    'https://github.com/devdat2021/NSync/releases/latest';
+    'https://github.com/devdat2021/NSync/releases/tag/v2.0.0';
 
 class AndroidInstallGate extends StatelessWidget {
   const AndroidInstallGate({super.key});
 
-  Future<void> _openDownload() async {
-    await launchUrl(
-      Uri.parse(androidDownloadUrl),
-      mode: LaunchMode.externalApplication,
+  Future<void> _openDownload(BuildContext context) async {
+    try {
+      if (await launchUrl(
+        Uri.parse(androidDownloadUrl),
+        webOnlyWindowName: '_self',
+      )) {
+        return;
+      }
+    } catch (_) {
+      // Keep the release address available if the browser blocks navigation.
+    }
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: SelectableText(
+          'Could not open GitHub. Copy this link to your browser.\n$androidDownloadUrl',
+        ),
+      ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    final colors = AppColorSchemeExt.of(context);
-
+    final c = AppColorSchemeExt.of(context);
     return Scaffold(
-      backgroundColor: colors.pageBg,
+      backgroundColor: c.pageBg,
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
             padding: const EdgeInsets.all(24),
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 460),
-              child: Container(
-                padding: const EdgeInsets.all(28),
-                decoration: BoxDecoration(
-                  color: colors.surfaceBg,
-                  borderRadius: BorderRadius.circular(AppDimens.radiusLg),
-                  border: Border.all(color: colors.surfaceBorder),
-                ),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Container(
-                      width: 92,
-                      height: 92,
-                      padding: const EdgeInsets.all(10),
-                      decoration: BoxDecoration(
-                        color: colors.accentGreen.withOpacity(0.12),
-                        borderRadius: BorderRadius.circular(AppDimens.radiusLg),
-                        border: Border.all(
-                          color: colors.accentGreen.withOpacity(0.35),
-                        ),
-                      ),
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(AppDimens.radiusMd),
+              constraints: const BoxConstraints(maxWidth: 400),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(14),
                         child: Image.asset(
                           'assets/images/logo.png',
-                          fit: BoxFit.cover,
+                          width: 52,
+                          height: 52,
+                          excludeFromSemantics: true,
                         ),
                       ),
-                    ),
-                    const SizedBox(height: 24),
-                    Text(
-                      'Bro 😭',
-                      style: TextStyle(
-                        color: colors.textPrimary,
-                        fontSize: 30,
-                        fontWeight: FontWeight.w800,
-                      ),
-                      textAlign: TextAlign.center,
-                    ),
-                    const SizedBox(height: 10),
-                    Text(
-                      "It's literally a small app.",
-                      style: TextStyle(
-                        color: colors.textPrimary,
-                        fontSize: 19,
-                        fontWeight: FontWeight.w700,
-                      ),
-                      textAlign: TextAlign.center,
-                    ),
-                    const SizedBox(height: 12),
-                    Text(
-                      'You really came all the way to the website instead? 💀',
-                      style: TextStyle(
-                        color: colors.textMuted,
-                        fontSize: 14,
-                        height: 1.45,
-                      ),
-                      textAlign: TextAlign.center,
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      "Just install NSync dawg. It'll take like 30 seconds.",
-                      style: TextStyle(
-                        color: colors.textMuted,
-                        fontSize: 14,
-                        height: 1.45,
-                      ),
-                      textAlign: TextAlign.center,
-                    ),
-                    const SizedBox(height: 24),
-                    Text(
-                      'Absolutely not. 💀',
-                      style: TextStyle(
-                        color: colors.accentGreen,
-                        fontSize: 18,
-                        fontWeight: FontWeight.w800,
-                      ),
-                      textAlign: TextAlign.center,
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      'Android users belong in the app.\nGo install NSync.',
-                      style: TextStyle(
-                        color: colors.textPrimary,
-                        fontSize: 14,
-                        height: 1.45,
-                        fontWeight: FontWeight.w600,
-                      ),
-                      textAlign: TextAlign.center,
-                    ),
-                    const SizedBox(height: 28),
-                    SizedBox(
-                      width: double.infinity,
-                      child: FilledButton.icon(
-                        onPressed: _openDownload,
-                        icon: const Icon(Icons.phone_android_rounded),
-                        label: const Text('GET THE APP'),
-                        style: FilledButton.styleFrom(
-                          backgroundColor: colors.accentGreen,
-                          foregroundColor: colors.pageBg,
-                          minimumSize: const Size.fromHeight(50),
-                          textStyle: const TextStyle(
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Text(
+                          'NSync',
+                          style: TextStyle(
+                            color: c.textPrimary,
+                            fontSize: 22,
                             fontWeight: FontWeight.w800,
-                            letterSpacing: 0.4,
                           ),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(
-                              AppDimens.radiusMd,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 36),
+                  Text(
+                    'Get NSync for Android',
+                    style: TextStyle(
+                      color: c.textPrimary,
+                      fontSize: 28,
+                      height: 1.15,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Text(
+                    'On Android, use the NSync app to check your attendance, view results and access course materials.',
+                    style: TextStyle(
+                      color: c.textMuted,
+                      fontSize: 15,
+                      height: 1.5,
+                    ),
+                  ),
+                  const SizedBox(height: 28),
+                  Container(
+                    padding: const EdgeInsets.all(18),
+                    decoration: BoxDecoration(
+                      color: c.surfaceBg,
+                      border: Border.all(color: c.surfaceBorder),
+                      borderRadius: BorderRadius.circular(AppDimens.radiusLg),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Text(
+                          'NSync v2.0.0',
+                          style: TextStyle(
+                            color: c.textPrimary,
+                            fontSize: 18,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Text.rich(
+                          TextSpan(
+                            children: [
+                              const TextSpan(
+                                text: 'On GitHub, tap the APK under ',
+                              ),
+                              TextSpan(
+                                text: 'Assets',
+                                style: TextStyle(
+                                  color: c.textPrimary,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              const TextSpan(
+                                text:
+                                    ', then open the downloaded file to install NSync.',
+                              ),
+                            ],
+                          ),
+                          style: TextStyle(
+                            color: c.textMuted,
+                            fontSize: 14,
+                            height: 1.5,
+                          ),
+                        ),
+                        const SizedBox(height: 18),
+                        FilledButton.icon(
+                          onPressed: () => _openDownload(context),
+                          icon: const Icon(Icons.open_in_new_rounded, size: 18),
+                          label: const Text(
+                            'Open GitHub release',
+                            textAlign: TextAlign.center,
+                          ),
+                          style: FilledButton.styleFrom(
+                            backgroundColor: c.accentGreen,
+                            foregroundColor: c.pageBg,
+                            minimumSize: const Size(0, 50),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 12,
+                            ),
+                            textStyle: const TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w700,
                             ),
                           ),
                         ),
-                      ),
+                      ],
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
             ),
           ),
