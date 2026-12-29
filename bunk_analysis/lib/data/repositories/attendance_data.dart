@@ -7,7 +7,10 @@ class LocalCache {
 
   static Future<void> saveProfile(dynamic profileData) async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString('profile_cache', jsonEncode(profileData));
+    await prefs.setString(
+      'profile_cache',
+      profileData is String ? profileData : jsonEncode(profileData),
+    );
   }
 
   static Future<dynamic> getProfile() async {
@@ -18,7 +21,7 @@ class LocalCache {
 
     try {
       return jsonDecode(data);
-    } catch (_) {
+    } on FormatException {
       await prefs.remove('profile_cache');
       return null;
     }

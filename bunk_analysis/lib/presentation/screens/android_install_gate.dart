@@ -3,7 +3,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../core/constants/app_colors.dart';
 
 const androidDownloadUrl =
-    'https://github.com/devdat2021/NSync/releases/tag/v1.1.1';
+    'https://github.com/devdat2021/NSync/releases/latest';
 
 class AndroidInstallGate extends StatelessWidget {
   const AndroidInstallGate({super.key});

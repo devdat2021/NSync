@@ -1,228 +1,170 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
+import 'portal_web.dart';
 import 'dart:convert';
-import 'package:flutter/foundation.dart';
-import 'package:intl/intl.dart';
+import 'dart:typed_data';
 import 'package:dio/dio.dart';
 import 'package:dio_cookie_manager/dio_cookie_manager.dart';
 import 'package:cookie_jar/cookie_jar.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 import '../models/result_model.dart';
+import '../models/ia_marks.dart';
 import '../repositories/result_data.dart';
-import '../../core/security/credential_vault.dart';
+
+typedef Challenge = ({String? text, Uint8List? bytes});
 
 class PortalApi {
-  late Dio dio;
-  String? _webPortalCookie;
+  late final Dio dio;
+  late final _cookies = CookieJar();
+  static PortalApi? signedIn;
+  bool _challengeReady = false;
 
-  PortalApi() {
+  final bool _web;
+  PortalApi({ProxyCall? proxy}) : _web = kIsWeb || proxy != null {
     dio = Dio(
       BaseOptions(
+        connectTimeout: const Duration(seconds: 20),
+        receiveTimeout: const Duration(seconds: 30),
         baseUrl: 'https://studentportal.universitysolutions.in',
         headers: {'Content-Type': 'application/x-www-form-urlencoded'},
       ),
     );
 
-    if (!kIsWeb) {
-      dio.interceptors.add(CookieManager(CookieJar()));
+    if (_web) {
+      dio.httpClientAdapter = proxy == null
+          ? PortalWebAdapter()
+          : PortalWebAdapter(invoke: proxy);
+    } else {
+      dio.interceptors.add(CookieManager(_cookies));
     }
   }
 
-  Future<bool> login({required String regno, required String password}) async {
-    try {
-      final dynamic resp;
-      if (kIsWeb) {
-        resp = await _webRequest({
-          'action': 'login',
-          'regno': regno,
-          'password': password,
-        });
-      } else {
-        final response = await dio.post(
-          '/signin.php',
-          data: {'regno': regno, 'passwd': password},
-        );
-        resp = response.data;
-      }
-
-      Map<String, dynamic>? map;
-
-      if (resp is Map) {
-        map = Map<String, dynamic>.from(resp);
-      } else if (resp is String) {
-        try {
-          final parsed = json.decode(resp);
-          if (parsed is Map) map = Map<String, dynamic>.from(parsed);
-          if (parsed is List && parsed.isNotEmpty && parsed[0] is Map) {
-            map = Map<String, dynamic>.from(parsed[0]);
-          }
-        } catch (e) {
-          // Not JSON: log and return false
-          print(
-            'PortalApi.login: non-JSON response: ${resp.substring(0, resp.length > 200 ? 200 : resp.length)}',
-          );
-          return false;
-        }
-      } else if (resp is List && resp.isNotEmpty && resp[0] is Map) {
-        map = Map<String, dynamic>.from(resp[0]);
-      }
-
-      if (map == null) {
-        print('PortalApi.login: unexpected response type: ${resp.runtimeType}');
-        return false;
-      }
-
-      // Accept numeric or string error_code, and tolerate alternative keys
-      final dynamic errorCode =
-          map['error_code'] ?? map['error'] ?? map['status'];
-      if (errorCode == null) {
-        print('PortalApi.login: no error_code in response: $map');
-        return false;
-      }
-
-      final codeStr = errorCode.toString();
-      return codeStr == '0' ||
-          codeStr.toLowerCase() == 'success' ||
-          codeStr == '200';
-    } catch (e) {
-      print(e);
-      return false;
-    }
-  }
-
-  Future<Response> profile() async {
-    if (kIsWeb) {
-      return Response(
-        data: await _webRequest({
-          'action': 'profile',
-          'cookie': _webPortalCookie,
-        }),
-        requestOptions: RequestOptions(path: '/src/profile.php'),
-      );
-    }
-    return await dio.post('/src/profile.php');
-  }
-
-  Future<Response> fetchAttendance() async {
-    String today = DateFormat('yyyy-MM-dd').format(DateTime.now());
-    if (kIsWeb) {
-      return Response(
-        data: await _webRequest({
-          'action': 'attendance',
-          'cookie': _webPortalCookie,
-          'date': today,
-        }),
-        requestOptions: RequestOptions(path: '/app.php'),
-      );
-    }
-    return await dio.get(
-      '/app.php',
-      queryParameters: {
-        'a': 'viewAttendanceDetsummary',
-        'univcode': '049',
-        'date': today,
-      },
+  Future<Challenge> captcha() async {
+    _challengeReady = false;
+    if (!_web) await _cookies.deleteAll();
+    final response = await dio.get<List<int>>(
+      '/get_captcha.php',
+      options: Options(
+        responseType: ResponseType.bytes,
+        headers: {'Cache-Control': 'no-cache'},
+      ),
     );
+    final hasSession = _web
+        ? response.headers.value("x-session-ready") == "true"
+        : (await _cookies.loadForRequest(
+            Uri.parse(dio.options.baseUrl + '/signin.php'),
+          )).any((c) => c.name == 'PHPSESSID' && c.value.isNotEmpty);
+    if (!hasSession || response.data == null || response.data!.isEmpty) {
+      throw const FormatException('Missing CAPTCHA session');
+    }
+
+    final bytes = response.data!;
+    if (response.headers.value('content-type')?.startsWith('image/') == true) {
+      _challengeReady = true;
+      return (text: null, bytes: Uint8List.fromList(bytes));
+    }
+    final value = jsonDecode(utf8.decode(bytes))['captcha'];
+    if ((value is! String && value is! int) || value.toString().trim().isEmpty)
+      throw const FormatException('Invalid CAPTCHA');
+    _challengeReady = true;
+    return (text: value.toString(), bytes: null);
   }
 
-  Future<dynamic> _webRequest(Map<String, dynamic> body) async {
-    final response = await Supabase.instance.client.functions.invoke(
-      'portal-proxy',
-      body: body,
+  Future<bool> login({
+    required String regno,
+    required String password,
+    required String captcha,
+  }) async {
+    if (!_challengeReady || captcha.trim().isEmpty) return false;
+    _challengeReady = false;
+    final response = await dio.post(
+      '/signin.php',
+      options: Options(contentType: Headers.formUrlEncodedContentType),
+      data: {'regno': regno, 'passwd': password, 'captcha': captcha.trim()},
     );
-    final envelope = Map<String, dynamic>.from(response.data as Map);
-    final cookie = envelope['cookie'];
-    if (cookie is String && cookie.isNotEmpty) {
-      _webPortalCookie = cookie;
-    }
-
-    final rawBody = envelope['body'];
-    if (rawBody is String) {
-      try {
-        return jsonDecode(rawBody);
-      } catch (_) {
-        return rawBody;
-      }
-    }
-    return rawBody;
+    dynamic body = response.data;
+    if (body is String) body = jsonDecode(body);
+    if (body is List && body.isNotEmpty) body = body.first;
+    if (body is! Map) return false;
+    final code = body['error_code'] ?? body['error'] ?? body['status'];
+    return {'0', 'success', '200'}.contains(code.toString().toLowerCase());
   }
 
-  // Future<List<SemesterSummary>> fetchAllResults(String usn) async {
-  //   final response = await dio.get(
-  //     '/src/results_new.php',
-  //     queryParameters: {'a': 'getResAll', 'UNIVCODE': '049', 'REGNO': usn},
-  //   );
-
-  //   print('REQUEST URL: ${response.requestOptions.uri}'); // ← add this
-  //   print('RAW RESPONSE: ${response.data}');
-
-  //   final raw = response.data;
-  //   final json = raw is String ? jsonDecode(raw) : raw;
-
-  //   final data = json['data'] as List<dynamic>;
-  //   return data.map((e) => SemesterSummary.fromJson(e)).toList();
-  // }
-  Future<List<SemesterSummary>> fetchAllResults() async {
-    if (kIsWeb) {
-      final response = await _webRequest({
-        'action': 'results',
-        'cookie': _webPortalCookie,
-        'registrationNumber': await CredentialVault.getRegno(),
-      });
-      final data = response['data'] as List<dynamic>;
-      return data.map((e) => SemesterSummary.fromJson(e)).toList();
-    }
-    // final response = await dio.get('/src/results_new.php?a=getResAll');
-
-    // print(response.data);
-    // print(response.data.runtimeType);
+  Future<Map<String, dynamic>> _get(
+    String path, [
+    Map<String, dynamic>? params,
+  ]) async {
     final response = await dio.get(
-      'https://studentportal.universitysolutions.in/src/results_new.php',
-      queryParameters: {
-        'a': 'getResAll',
-        'UNIVCODE': '049',
-        'REGNO': 'NNM24IS145',
-      },
+      path,
+      queryParameters: params,
+      options: Options(
+        followRedirects: false,
+        validateStatus: (s) => s != null && (s < 400 || s == 401 || s == 403),
+      ),
     );
-
-    print(response.requestOptions.uri);
-    print(response.data);
-    final json = response.data is String
-        ? jsonDecode(response.data)
-        : response.data;
-
-    print(json.runtimeType);
-    print(json['data'].runtimeType);
-
-    final data = json['data'] as List<dynamic>;
-    return data.map((e) => SemesterSummary.fromJson(e)).toList();
+    final body = response.data;
+    if (response.statusCode != 200 ||
+        (body is String && body.trimLeft().startsWith('<'))) {
+      throw const PortalSessionExpired();
+    }
+    final decoded = body is String ? jsonDecode(body) : body;
+    if (decoded is! Map<String, dynamic>)
+      throw const FormatException('Unexpected portal response');
+    if (['401', '403'].contains(decoded['error_code']?.toString()))
+      throw const PortalSessionExpired();
+    return decoded;
   }
-  // Future<List<SemesterSummary>> fetchAllResults() async {
-  //   final response = await dio.get('/src/results_new.php?a=getResAll');
-  //   final data = response.data['data'] as List<dynamic>;
-  //   return data.map((e) => SemesterSummary.fromJson(e)).toList();
-  // }
+
+  Future<Map<String, dynamic>> profile() async {
+    final data = await _get('/src/profile.php');
+    if ((data['strRegno']?.toString().trim() ?? '').isEmpty)
+      throw const FormatException('Missing student number');
+    return data;
+  }
+
+  Future<Map<String, dynamic>> fetchAttendance() async {
+    final data = await _get('/app.php', {
+      'a': 'viewAttendanceDetsummary',
+      'univcode': '049',
+    });
+    if (data['data'] is! List)
+      throw const FormatException('Invalid attendance');
+    return data;
+  }
+
+  Future<List<IaSubject>> fetchIaMarks() async {
+    final response = await _get('/app.php', {
+      'a': 'viewIaMarksNew',
+      'univcode': '049',
+    });
+    return parseIaMarks(response);
+  }
+
+  Future<List<SemesterSummary>> fetchAllResults() async {
+    final body = await _get('/src/results_new.php', {
+      'a': 'getResAll',
+      '_': DateTime.now().millisecondsSinceEpoch,
+    });
+    return (body['data'] as List)
+        .map((e) => SemesterSummary.fromJson(e))
+        .toList();
+  }
 
   Future<List<SubjectResult>> fetchSemesterDetail(
     String examNo,
     String regno,
+    String degree,
   ) async {
-    if (kIsWeb) {
-      final response = await _webRequest({
-        'action': 'result-detail',
-        'cookie': _webPortalCookie,
-        'examNo': examNo,
-        'registrationNumber': regno,
-      });
-      final data = response['data'] as Map<String, dynamic>;
-      return parseSubjectResults(data);
-    }
-    final response = await dio.get(
-      '/src/results_new.php?a=getResDet&examno=$examNo&regno=$regno',
-    );
-    final json = response.data is String
-        ? jsonDecode(response.data)
-        : response.data;
-
-    final data = json['data'] as Map<String, dynamic>;
-    return parseSubjectResults(data);
+    if ([examNo, regno, degree].any((v) => v.trim().isEmpty))
+      throw const FormatException('Missing exam details');
+    final body = await _get('/src/results_new.php', {
+      'a': 'getResults',
+      'examno': examNo,
+      'regno': regno,
+      'degree': degree,
+    });
+    return parseSemesterResults(body);
   }
+}
+
+class PortalSessionExpired implements Exception {
+  const PortalSessionExpired();
 }

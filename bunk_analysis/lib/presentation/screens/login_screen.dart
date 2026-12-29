@@ -1,6 +1,11 @@
+import '../../core/security/access_control.dart';
+import 'block_access.dart';
+import 'widgets/portal_verification.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart' show kDebugMode;
 import '../../core/security/credential_vault.dart';
 import '../../data/providers/portal_scrapper.dart';
+import '../../data/providers/portal_debug.dart';
 import 'dashboard_screen.dart';
 import '../../data/repositories/attendance_data.dart';
 import '../../utils/analytics.dart';
@@ -18,12 +23,50 @@ class _LoginScreenState extends State<LoginScreen> {
   final _formKey = GlobalKey<FormState>();
   final _regnoController = TextEditingController();
   final _passwordController = TextEditingController();
+  final _answer = TextEditingController();
+  final api = PortalApi();
+  Key _verificationKey = UniqueKey();
+
+  @override
+  void initState() {
+    super.initState();
+    watchPortal(api.dio, manual: true);
+    _restoreCredentials();
+  }
+
+  Future<void> _restoreCredentials() async {
+    try {
+      final number = await CredentialVault.getRegno();
+      final password = await CredentialVault.getPassword();
+      if (!mounted ||
+          _isLoading ||
+          _regnoController.text.isNotEmpty ||
+          _passwordController.text.isNotEmpty) {
+        return;
+      }
+      if (number != null && password != null) {
+        _regnoController.text = number;
+        _passwordController.text = password;
+      }
+    } catch (_) {
+      // Storage may be unavailable in private browsing.
+    }
+  }
+
+  void _renewCode() {
+    _answer.clear();
+    setState(() {
+      _verificationKey = UniqueKey();
+    });
+  }
+
   bool _isLoading = false;
   bool _obscurePassword = true;
   bool _agreedToTerms = false;
 
   @override
   void dispose() {
+    _answer.dispose();
     _regnoController.dispose();
     _passwordController.dispose();
     super.dispose();
@@ -35,39 +78,57 @@ class _LoginScreenState extends State<LoginScreen> {
 
     final regno = _regnoController.text.trim();
     final password = _passwordController.text;
-    final api = PortalApi();
-    bool success = false;
+
     try {
-      success = await api.login(regno: regno, password: password);
-    } catch (e) {
-      success = false;
-    }
-
-    setState(() => _isLoading = false);
-
-    if (success) {
-      await AnalyticsService.logLogin();
-      await CredentialVault.saveCredentials(regno: regno, password: password);
+      final success = await verifyPortalLogin(
+        api,
+        regno,
+        password,
+        _answer.text,
+      );
+      if (kDebugMode) debugPrint('[NSync] Manual login accepted=$success');
+      if (!mounted) return;
+      if (!success) {
+        _renewCode();
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Check your credentials and verification code.'),
+          ),
+        );
+        return;
+      }
+      if (await AccessControlService.isBlocked(regno)) {
+        await CredentialVault.clearCredentials();
+        if (!mounted) return;
+        Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(builder: (_) => const BlockAccessScreen()),
+        );
+        return;
+      }
       final profile = await api.profile();
       final attendance = await api.fetchAttendance();
-      await LocalCache.saveProfile(profile.data);
-      await LocalCache.saveAttendance(attendance.data);
-
+      await LocalCache.saveProfile(profile);
+      await LocalCache.saveAttendance(attendance);
+      await CredentialVault.saveCredentials(regno: regno, password: password);
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('Login successful')));
+      PortalApi.signedIn = api;
+      AnalyticsService.logLogin();
       Navigator.pushReplacement(
         context,
         MaterialPageRoute(builder: (_) => const HomePage(title: 'NSync')),
       );
-    } else {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Invalid registration number or password'),
-        ),
-      );
+    } catch (_) {
+      if (mounted) {
+        _renewCode();
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Could not complete sign-in. Please try again.'),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
     }
   }
 
@@ -185,7 +246,7 @@ class _LoginScreenState extends State<LoginScreen> {
                           hint: '••••••••',
                           icon: Icons.lock_outline_rounded,
                           obscureText: _obscurePassword,
-                          textInputAction: TextInputAction.done,
+                          textInputAction: TextInputAction.next,
                           c: c,
                           validator: (v) => (v == null || v.isEmpty)
                               ? 'Enter password'
@@ -202,6 +263,15 @@ class _LoginScreenState extends State<LoginScreen> {
                               () => _obscurePassword = !_obscurePassword,
                             ),
                           ),
+                        ),
+                        const SizedBox(height: 16),
+                        _FieldLabel(label: 'Verification code', c: c),
+                        const SizedBox(height: 6),
+                        PortalVerification(
+                          key: _verificationKey,
+                          api: api,
+                          controller: _answer,
+                          busy: _isLoading,
                         ),
                         const SizedBox(height: 16),
                         // ── Terms checkbox ─────────────────────────────────────────
@@ -474,4 +544,24 @@ class _InputField extends StatelessWidget {
       ),
     );
   }
+}
+
+void handlePortalError(BuildContext context, Object error) {
+  final expired = error is PortalSessionExpired;
+  if (expired) {
+    PortalApi.signedIn = null;
+    Navigator.of(context).pushAndRemoveUntil(
+      MaterialPageRoute(builder: (_) => const LoginScreen()),
+      (_) => false,
+    );
+  }
+  ScaffoldMessenger.of(context).showSnackBar(
+    SnackBar(
+      content: Text(
+        expired
+            ? 'Session expired. Please sign in again.'
+            : 'Could not refresh portal data. Please try again.',
+      ),
+    ),
+  );
 }

@@ -1,10 +1,12 @@
-import 'package:flutter/material.dart'; // ─── Attendance list view ─────────────────────────────────────────────────────
+import 'package:flutter/material.dart';
+import '../../../core/constants/threshold.dart';
 import '../../../data/models/course_attendance.dart';
 import '../../../core/constants/app_colors.dart';
 import '../course_detail.dart';
 import '../../../utils/analytics.dart';
 
 class AttendanceView extends StatelessWidget {
+  final GlobalKey<RefreshIndicatorState>? refreshKey;
   final List<CourseData> courses;
   final List<Widget> topChildren;
   final Future<void> Function() onRefresh;
@@ -14,68 +16,62 @@ class AttendanceView extends StatelessWidget {
     required this.courses,
     required this.onRefresh,
     this.topChildren = const [],
+    this.refreshKey,
   });
 
   @override
   Widget build(BuildContext context) {
     final c = AppColorSchemeExt.of(context);
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final desktop = constraints.maxWidth >= 900;
-        return RefreshIndicator(
-          onRefresh: onRefresh,
-          color: c.accentGreen,
-          backgroundColor: c.surfaceBg,
-          child: CustomScrollView(
-            slivers: [
-              for (final child in topChildren) SliverToBoxAdapter(child: child),
-              SliverPadding(
-                padding: EdgeInsets.fromLTRB(
-                  desktop ? 28 : 16,
-                  topChildren.isEmpty ? 16 : 8,
-                  desktop ? 28 : 16,
-                  32,
-                ),
-                sliver: desktop
-                    ? SliverGrid(
-                        delegate: SliverChildBuilderDelegate(
-                          (context, index) =>
-                              _buildCourseTile(context, courses[index]),
-                          childCount: courses.length,
-                        ),
-                        gridDelegate:
-                            const SliverGridDelegateWithMaxCrossAxisExtent(
-                              maxCrossAxisExtent: 560,
-                              mainAxisExtent: 210,
-                              crossAxisSpacing: 14,
-                              mainAxisSpacing: 14,
-                            ),
-                      )
-                    : SliverList(
-                        delegate: SliverChildBuilderDelegate(
-                          (context, index) =>
-                              _buildCourseTile(context, courses[index]),
-                          childCount: courses.length,
-                        ),
-                      ),
-              ),
-            ],
-          ),
-        );
-      },
+    final tiles = SliverChildBuilderDelegate(
+      (context, index) => CourseTile(
+        course: courses[index],
+        onTap: () {
+          AnalyticsService.logCourseDetailView(courses[index].code);
+          Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (_) => CourseDetailScreen(course: courses[index]),
+            ),
+          );
+        },
+      ),
+      childCount: courses.length,
     );
-  }
-
-  Widget _buildCourseTile(BuildContext context, CourseData course) {
-    return CourseTile(
-      course: course,
-      onTap: () {
-        AnalyticsService.logCourseDetailView(course.code);
-        Navigator.push(
-          context,
-          MaterialPageRoute(builder: (_) => CourseDetailScreen(course: course)),
-        );
-      },
+    return RefreshIndicator(
+      key: refreshKey,
+      onRefresh: onRefresh,
+      color: c.accentGreen,
+      backgroundColor: c.surfaceBg,
+      child: CustomScrollView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        slivers: [
+          for (final child in topChildren) SliverToBoxAdapter(child: child),
+          SliverPadding(
+            padding: EdgeInsets.fromLTRB(
+              16,
+              topChildren.isEmpty ? 16 : 8,
+              16,
+              32,
+            ),
+            sliver: SliverLayoutBuilder(
+              builder: (context, constraints) {
+                if (constraints.crossAxisExtent < 830 ||
+                    MediaQuery.textScalerOf(context).scale(16) > 18) {
+                  return SliverList(delegate: tiles);
+                }
+                return SliverGrid(
+                  delegate: tiles,
+                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: 2,
+                    mainAxisExtent: 184,
+                    crossAxisSpacing: 16,
+                  ),
+                );
+              },
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -91,53 +87,44 @@ class CourseTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = AppColorSchemeExt.of(context);
-    final pct = course.percentage;
-    final safe = course.isSafe;
-    final borderColor = Border.all(color: c.surfaceBorder);
-    // const accentGreen = Color(0xFFC8FF47);
-    // const accentRed = Color(0xFFFF4D6A);
 
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final muted = c.textPrimary.withValues(alpha: .68);
+    final status = course.isSafe
+        ? (dark ? c.accentGreen : const Color(0xFF396900))
+        : course.isWarning
+        ? (dark ? const Color(0xFFFFC45C) : const Color(0xFF965600))
+        : c.accentRed;
+    final action = course.isSafe
+        ? 'Can skip ${course.bunkable}'
+        : 'Attend ${course.mustAttend} for 85%';
     return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
+      padding: AppDimens.tileMargin,
       child: Material(
         color: c.surfaceBg,
-        borderRadius: BorderRadius.circular(16),
+        clipBehavior: Clip.antiAlias,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: BorderSide(color: c.surfaceBorder),
+        ),
         child: InkWell(
           onTap: onTap,
-          borderRadius: BorderRadius.circular(16),
-          splashColor: course.color.withOpacity(0.08),
-          highlightColor: course.color.withOpacity(0.04),
-          child: Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(16),
-              border: borderColor,
-            ),
+          child: Padding(
+            padding: const EdgeInsets.all(15),
             child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                // Header row
                 Row(
                   children: [
                     Container(
-                      width: 36,
-                      height: 36,
+                      width: 10,
+                      height: 10,
                       decoration: BoxDecoration(
-                        color: course.color.withOpacity(0.094),
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: Center(
-                        child: Container(
-                          width: 12,
-                          height: 12,
-                          decoration: BoxDecoration(
-                            color: course.color,
-                            shape: BoxShape.circle,
-                          ),
-                        ),
+                        color: course.color,
+                        shape: BoxShape.circle,
                       ),
                     ),
-                    const SizedBox(width: 12),
+                    const SizedBox(width: 10),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -146,209 +133,86 @@ class CourseTile extends StatelessWidget {
                             course.name,
                             style: AppTextStyles.courseName.copyWith(
                               color: c.textPrimary,
+                              fontWeight: FontWeight.w700,
                             ),
                           ),
-                          const SizedBox(height: 2),
+                          const SizedBox(height: 3),
                           Text(
                             course.code,
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: c.textMuted,
-                              fontFamily: 'monospace',
+                            style: AppTextStyles.courseCode.copyWith(
+                              color: muted,
+                              fontSize: 11,
                             ),
                           ),
                         ],
                       ),
                     ),
-                    _AttendancePill(
-                      attended: course.attended,
-                      total: course.total,
+                    const SizedBox(width: 8),
+                    Text(
+                      '${course.percentage.toStringAsFixed(1)}%',
+                      style: TextStyle(
+                        color: status,
+                        fontSize: 18,
+                        fontWeight: FontWeight.w800,
+                      ),
                     ),
-                    const SizedBox(width: 6),
-                    Icon(
-                      Icons.chevron_right_rounded,
-                      size: 16,
-                      color: c.textSubtle,
-                    ),
+                    Icon(Icons.chevron_right_rounded, color: muted, size: 18),
                   ],
                 ),
-
                 const SizedBox(height: 14),
-
-                // Stat row
-                Row(
-                  children: [
-                    _StatCell(
-                      value: '${pct.toStringAsFixed(0)}%',
-                      label: 'attendance',
-                    ),
-                    _VerticalDivider(),
-                    _StatCell(
-                      value: '${course.attended}',
-                      valueSuffix: '/${course.total}',
-                      label: 'classes',
-                    ),
-                    _VerticalDivider(),
-                    _StatCell(
-                      value: safe
-                          ? (course.bunkable == 0 ? '0' : '+${course.bunkable}')
-                          : '-${course.mustAttend}',
-                      label: safe ? 'can skip' : 'must go',
-                      valueColor: safe ? c.accentGreen : c.accentRed,
-                    ),
-                  ],
-                ),
-
-                const SizedBox(height: 12),
-
-                // Progress bar
                 LayoutBuilder(
-                  builder: (context, constraints) {
-                    final barWidth = constraints.maxWidth;
-                    return Stack(
-                      clipBehavior: Clip.none,
-                      children: [
-                        ClipRRect(
-                          borderRadius: BorderRadius.circular(99),
+                  builder: (_, size) => Stack(
+                    children: [
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(6),
+                        child: LinearProgressIndicator(
+                          minHeight: 6,
+                          value: (course.percentage / 100).clamp(0.0, 1.0),
+                          color: status,
+                          backgroundColor: c.divider,
+                        ),
+                      ),
+                      for (final threshold in [
+                        AttendanceThresholds.warning,
+                        AttendanceThresholds.safe,
+                      ])
+                        Positioned(
+                          left: size.maxWidth * threshold / 100 - 1,
                           child: Container(
+                            width: 2,
                             height: 6,
-                            color: c.divider,
-                            child: FractionallySizedBox(
-                              alignment: Alignment.centerLeft,
-                              widthFactor: (pct / 100).clamp(0.0, 1.0),
-                              child: Container(
-                                decoration: BoxDecoration(
-                                  gradient: LinearGradient(
-                                    colors: course.isSafe
-                                        ? [course.color, c.accentGreen]
-                                        : course.isWarning
-                                        ? [Colors.orange, course.color]
-                                        : [c.accentRed, course.color],
-                                    // colors: safe
-                                    //     ? [course.color, c.accentGreen]
-                                    //     : [c.accentRed, course.color],
-                                  ),
-                                  borderRadius: BorderRadius.circular(99),
-                                ),
-                              ),
-                            ),
+                            color: c.surfaceBg,
                           ),
                         ),
-                        // 75% tick — pixel-perfect via LayoutBuilder
-                        Positioned(
-                          left: barWidth * 0.75 - 0.5,
-                          top: -2,
-                          child: Container(width: 1, height: 10, color: c.tick),
-                        ),
-                      ],
-                    );
-                  },
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 10),
+                Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 8,
+                  runSpacing: 4,
+                  children: [
+                    Text(
+                      '${course.attended}/${course.total} classes',
+                      style: TextStyle(color: muted, fontSize: 12),
+                    ),
+                    Text(
+                      action,
+                      style: TextStyle(
+                        color: status,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),
           ),
         ),
       ),
-    );
-  }
-}
-
-// ─── Pill ─────────────────────────────────────────────────────────────────────
-
-class _AttendancePill extends StatelessWidget {
-  final int attended;
-  final int total;
-  const _AttendancePill({required this.attended, required this.total});
-
-  @override
-  Widget build(BuildContext context) {
-    final pct = total == 0 ? 0.0 : attended / total * 100;
-    final c = AppColorSchemeExt.of(context);
-    final sign = pct >= 75 ? (pct >= 85 ? 'Safe' : 'Moderate') : 'Risky';
-    final color = pct >= 85
-        ? c.accentGreen
-        : pct >= 75
-        ? Colors.orange
-        : c.accentRed;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-      decoration: BoxDecoration(
-        color: color.withOpacity(0.12),
-        borderRadius: BorderRadius.circular(20),
-      ),
-      child: Text(
-        // '${pct.toStringAsFixed(0)}%',
-        '$sign',
-        style: TextStyle(
-          fontSize: 11,
-          fontWeight: FontWeight.w600,
-          color: color,
-        ),
-      ),
-    );
-  }
-}
-
-// ─── Stat cell ────────────────────────────────────────────────────────────────
-
-class _StatCell extends StatelessWidget {
-  final String value;
-  final String? valueSuffix;
-  final String label;
-  final Color? valueColor;
-
-  const _StatCell({
-    required this.value,
-    this.valueSuffix,
-    required this.label,
-    this.valueColor,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final c = AppColorSchemeExt.of(context);
-
-    return Expanded(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          RichText(
-            text: TextSpan(
-              children: [
-                TextSpan(
-                  text: value,
-                  style: TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.w700,
-                    color: valueColor ?? c.textPrimary,
-                  ),
-                ),
-                if (valueSuffix != null)
-                  TextSpan(
-                    text: valueSuffix,
-                    style: TextStyle(fontSize: 14, color: c.textMuted),
-                  ),
-              ],
-            ),
-          ),
-          Text(label, style: TextStyle(fontSize: 11, color: c.textMuted)),
-        ],
-      ),
-    );
-  }
-}
-
-// ─── Vertical divider ─────────────────────────────────────────────────────────
-
-class _VerticalDivider extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    final c = AppColorSchemeExt.of(context);
-    return Container(
-      width: 1,
-      height: 32,
-      margin: const EdgeInsets.symmetric(horizontal: 12),
-      color: c.divider,
     );
   }
 }
