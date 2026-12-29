@@ -108,18 +108,7 @@ class _ResourcesViewState extends State<ResourcesView> {
 
     return Scaffold(
       backgroundColor: c.pageBg,
-      appBar: AppBar(
-        backgroundColor: c.pageBg,
-        foregroundColor: c.textPrimary,
-        surfaceTintColor: Colors.transparent,
-        elevation: 0,
-        title: Text(
-          'Resources',
-          style: AppTextStyles.appBarTitle.copyWith(color: c.textPrimary),
-        ),
-      ),
       body: SafeArea(
-        top: false,
         child: Align(
           alignment: Alignment.topCenter,
           child: ConstrainedBox(

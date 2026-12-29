@@ -1,3 +1,4 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../../../core/constants/app_colors.dart';
@@ -37,6 +38,7 @@ class HomeView extends StatefulWidget {
   const HomeView({
     super.key,
     required this.name,
+    this.photoUrl,
     required this.courses,
     required this.loading,
     required this.updated,
@@ -45,6 +47,7 @@ class HomeView extends StatefulWidget {
     required this.onRefresh,
   });
   final String name;
+  final String? photoUrl;
   final String updated;
   final bool loading;
   final List<CourseData> courses;
@@ -85,6 +88,10 @@ class _HomeViewState extends State<HomeView> {
     final names = widget.name.trim().split(RegExp(r'\s+'));
     final first = names.first;
     final hasName = first.isNotEmpty && first != 'XXX';
+    final photo = Uri.tryParse(widget.photoUrl ?? '');
+    final hasPhoto = photo != null &&
+        (photo.scheme == 'https' || photo.scheme == 'http') &&
+        photo.host.isNotEmpty;
     final personal = hasName
         ? first.characters.first.toUpperCase() +
               first.substring(first.characters.first.length).toLowerCase()
@@ -146,6 +153,10 @@ class _HomeViewState extends State<HomeView> {
                       padding: EdgeInsets.zero,
                       icon: CircleAvatar(
                         radius: 22,
+                        foregroundImage: hasPhoto
+                            ? CachedNetworkImageProvider(photo.toString())
+                            : null,
+                        onForegroundImageError: hasPhoto ? (_, __) {} : null,
                         backgroundColor: const Color(0xFF33305F),
                         child: hasName
                             ? Text(

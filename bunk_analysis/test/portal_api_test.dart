@@ -130,36 +130,28 @@ void main() {
     final api = PortalApi();
     final fake = FakePortal();
     api.dio.httpClientAdapter = fake;
-    bool? success;
-
+    final input = TextEditingController();
+    addTearDown(input.dispose);
     await tester.pumpWidget(
       MaterialApp(
-        home: Builder(
-          builder: (context) => Scaffold(
-            body: TextButton(
-              onPressed: () async {
-                success = await verifyPortalLogin(
-                  context,
-                  api,
-                  'phone',
-                  'password',
-                );
-              },
-              child: const Text('Verify portal'),
-            ),
+        home: Scaffold(
+          body: Form(
+            child: PortalVerification(api: api, controller: input, busy: false),
           ),
         ),
       ),
     );
-    await tester.tap(find.text('Verify portal'));
     await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsNothing);
     expect(find.text('012345'), findsOneWidget);
-    await tester.enterText(find.byType(TextField), '012345');
-    await tester.pump(); // Rebuild the button after the field enables it.
-    await tester.tap(find.text('Verify'));
+    await tester.enterText(find.byType(TextField), 'old');
+    await tester.tap(find.byTooltip('Refresh code'));
     await tester.pumpAndSettle();
-
-    expect(success, isTrue);
+    expect(input.text, isEmpty);
+    await tester.enterText(find.byType(TextField), '012345');
+    final login = verifyPortalLogin(api, 'phone', 'password', input.text);
+    await tester.pumpAndSettle();
+    expect(await login, isTrue);
     expect(Uri.splitQueryString(fake.form)['captcha'], '012345');
   });
 }

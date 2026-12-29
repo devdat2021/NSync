@@ -40,27 +40,20 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
     return Scaffold(
       backgroundColor: c.pageBg,
-      appBar: AppBar(
-        backgroundColor: c.pageBg,
-        foregroundColor: c.textPrimary,
-        surfaceTintColor: Colors.transparent,
-        title: Text(
-          'Profile',
-          style: AppTextStyles.appBarTitle.copyWith(color: c.textPrimary),
-        ),
-      ),
-      body: _loading
-          ? Center(child: CircularProgressIndicator(color: c.accentGreen))
-          : Align(
-              alignment: Alignment.topCenter,
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 680),
-                child: ProfileBody(
-                  profile: _profile ?? const {},
-                  onLogout: widget.onLogout,
+      body: SafeArea(
+        child: _loading
+            ? Center(child: CircularProgressIndicator(color: c.accentGreen))
+            : Align(
+                alignment: Alignment.topCenter,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 680),
+                  child: ProfileBody(
+                    profile: _profile ?? const {},
+                    onLogout: widget.onLogout,
+                  ),
                 ),
               ),
-            ),
+      ),
     );
   }
 }

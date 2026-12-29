@@ -104,17 +104,7 @@ class _ResultsScreenState extends State<ResultsScreen> {
 
     return Scaffold(
       backgroundColor: c.pageBg,
-      appBar: AppBar(
-        backgroundColor: c.pageBg,
-        foregroundColor: c.textPrimary,
-        surfaceTintColor: Colors.transparent,
-        title: Text(
-          'Results',
-          style: AppTextStyles.appBarTitle.copyWith(color: c.textPrimary),
-        ),
-      ),
       body: SafeArea(
-        top: false,
         child: _loading
             ? Center(
                 child: CircularProgressIndicator(

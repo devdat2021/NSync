@@ -26,6 +26,7 @@ class HomePage extends StatefulWidget {
 class _MyHomePageState extends State<HomePage> {
   String regno = '';
   String userName = '';
+  String? photoUrl;
   String email = '';
   String usn = '';
   bool _loading = true;
@@ -103,6 +104,7 @@ class _MyHomePageState extends State<HomePage> {
     setState(() {
       regno = value ?? '';
       userName = profile != null ? profile["fname"] ?? 'XXX' : 'XXX';
+      photoUrl = profile?['photopath']?.toString().trim();
       email = profile != null
           ? profile["strEmail"] ?? 'Error'
           : 'Not Displayed';
@@ -164,6 +166,7 @@ class _MyHomePageState extends State<HomePage> {
       pageBuilder: (tab, select) => switch (tab) {
         AppTab.home => HomeView(
           name: userName,
+          photoUrl: photoUrl,
           courses: _Courses,
           loading: _loading,
           updated: _lastUpdatedLabel(),

@@ -23,12 +23,30 @@ class _LoginScreenState extends State<LoginScreen> {
   final _formKey = GlobalKey<FormState>();
   final _regnoController = TextEditingController();
   final _passwordController = TextEditingController();
+  final _answer = TextEditingController();
+  final api = PortalApi();
+  Key _verificationKey = UniqueKey();
+
+  @override
+  void initState() {
+    super.initState();
+    watchPortal(api.dio, manual: true);
+  }
+
+  void _renewCode() {
+    _answer.clear();
+    setState(() {
+      _verificationKey = UniqueKey();
+    });
+  }
+
   bool _isLoading = false;
   bool _obscurePassword = true;
   bool _agreedToTerms = false;
 
   @override
   void dispose() {
+    _answer.dispose();
     _regnoController.dispose();
     _passwordController.dispose();
     super.dispose();
@@ -40,13 +58,18 @@ class _LoginScreenState extends State<LoginScreen> {
 
     final regno = _regnoController.text.trim();
     final password = _passwordController.text;
-    final api = PortalApi();
-    watchPortal(api.dio, manual: true);
+
     try {
-      final success = await verifyPortalLogin(context, api, regno, password);
+      final success = await verifyPortalLogin(
+        api,
+        regno,
+        password,
+        _answer.text,
+      );
       if (kDebugMode) debugPrint('[NSync] Manual login accepted=$success');
-      if (!mounted || success == null) return;
+      if (!mounted) return;
       if (!success) {
+        _renewCode();
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text('Check your credentials and verification code.'),
@@ -76,6 +99,7 @@ class _LoginScreenState extends State<LoginScreen> {
       );
     } catch (_) {
       if (mounted) {
+        _renewCode();
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text('Could not complete sign-in. Please try again.'),
@@ -201,7 +225,7 @@ class _LoginScreenState extends State<LoginScreen> {
                           hint: '••••••••',
                           icon: Icons.lock_outline_rounded,
                           obscureText: _obscurePassword,
-                          textInputAction: TextInputAction.done,
+                          textInputAction: TextInputAction.next,
                           c: c,
                           validator: (v) => (v == null || v.isEmpty)
                               ? 'Enter password'
@@ -218,6 +242,15 @@ class _LoginScreenState extends State<LoginScreen> {
                               () => _obscurePassword = !_obscurePassword,
                             ),
                           ),
+                        ),
+                        const SizedBox(height: 16),
+                        _FieldLabel(label: 'Verification code', c: c),
+                        const SizedBox(height: 6),
+                        PortalVerification(
+                          key: _verificationKey,
+                          api: api,
+                          controller: _answer,
+                          busy: _isLoading,
                         ),
                         const SizedBox(height: 16),
                         // ── Terms checkbox ─────────────────────────────────────────
