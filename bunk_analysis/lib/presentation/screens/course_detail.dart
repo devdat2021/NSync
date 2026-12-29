@@ -81,132 +81,109 @@ class _CourseDetailScreenState extends State<CourseDetailScreen> {
     final c = AppColorSchemeExt.of(context);
     final course = widget.course;
 
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final green = dark ? c.accentGreen : const Color(0xFF396900);
+    final amber = dark ? const Color(0xFFFFC45C) : const Color(0xFF945400);
+    final status = _simSafe
+        ? green
+        : _simWarning
+        ? amber
+        : c.accentRed;
+    final muted = c.textPrimary.withValues(alpha: .68);
+
     return Scaffold(
       backgroundColor: c.pageBg,
-      body: CustomScrollView(
-        slivers: [
-          // ── App bar ───────────────────────────────────────────────
-          SliverAppBar(
-            backgroundColor: c.pageBg,
-            foregroundColor: c.textPrimary,
-            pinned: true,
-            elevation: 0,
-            leading: IconButton(
-              icon: Container(
-                width: 34,
-                height: 34,
-                decoration: BoxDecoration(
-                  color: c.surfaceBg,
-                  borderRadius: BorderRadius.circular(AppDimens.radiusMd),
-                  border: Border.all(color: c.surfaceBorder),
-                ),
-                child: Icon(
-                  Icons.arrow_back_rounded,
-                  size: 16,
-                  color: c.textPrimary,
-                ),
-              ),
-              onPressed: () => Navigator.pop(context),
+      appBar: AppBar(
+        backgroundColor: c.pageBg,
+        foregroundColor: c.textPrimary,
+        surfaceTintColor: Colors.transparent,
+        title: Text(
+          'Attendance simulator',
+          style: AppTextStyles.appBarTitle.copyWith(color: c.textPrimary),
+        ),
+        actions: [
+          TextButton(
+            onPressed: _isDirty ? _reset : null,
+            style: TextButton.styleFrom(
+              foregroundColor: green,
+              disabledForegroundColor: c.textMuted,
             ),
-            title: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+            child: const Text('Reset'),
+          ),
+        ],
+      ),
+      body: SafeArea(
+        top: false,
+        child: Align(
+          alignment: Alignment.topCenter,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 680),
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
               children: [
-                Text(
-                  course.code,
-                  style: TextStyle(
-                    fontSize: 10,
-                    fontWeight: FontWeight.w600,
-                    letterSpacing: 1.2,
-                    color: c.textMuted,
-                  ),
+                Row(
+                  children: [
+                    Icon(Icons.circle, size: 10, color: course.color),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        course.code,
+                        style: AppTextStyles.courseCode.copyWith(color: muted),
+                      ),
+                    ),
+                  ],
                 ),
+                const SizedBox(height: 5),
                 Text(
                   course.name,
                   style: TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w700,
                     color: c.textPrimary,
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ],
-            ),
-            actions: [
-              if (_isDirty)
-                Padding(
-                  padding: const EdgeInsets.only(right: 12),
-                  child: GestureDetector(
-                    onTap: _reset,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 6,
-                      ),
-                      decoration: BoxDecoration(
-                        color: c.surfaceBg,
-                        borderRadius: BorderRadius.circular(
-                          AppDimens.radiusPill,
-                        ),
-                        border: Border.all(color: c.surfaceBorder),
-                      ),
-                      child: Text(
-                        'Reset',
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: c.textMuted,
-                          fontWeight: FontWeight.w500,
-                        ),
-                      ),
-                    ),
+                    fontSize: 19,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: -.35,
                   ),
                 ),
-            ],
-            bottom: PreferredSize(
-              preferredSize: const Size.fromHeight(1),
-              child: Container(height: 1, color: c.surfaceBorder),
-            ),
-          ),
-
-          SliverPadding(
-            padding: const EdgeInsets.fromLTRB(16, 20, 16, 40),
-            sliver: SliverList(
-              delegate: SliverChildListDelegate([
-                // ── Big stat card ─────────────────────────────────
+                const SizedBox(height: 16),
                 _StatCard(
                   course: course,
                   simAttended: _simAttended,
                   simTotal: _simTotal,
                   simPct: _simPct,
-                  simSafe: _simSafe,
                   isDirty: _isDirty,
-                  c: c,
+                  accent: _simSafe
+                      ? AppColors.accentGreenDark
+                      : _simAtRisk
+                      ? const Color(0xFFFF859C)
+                      : const Color(0xFFFFC45C),
                 ),
-
                 const SizedBox(height: 12),
-
-                // ── Status banner ─────────────────────────────────
-                _StatusBanner(
-                  simSafe: _simSafe,
+                _Guidance(
+                  color: status,
+                  safe: _simSafe,
+                  warning: _simWarning,
                   bunkable: _bunkable,
                   mustAttend: _mustAttend,
-                  c: c,
-                  simWarning: _simWarning, // ← add
-                  simAtRisk: _simAtRisk,
                   classesToClearPenalty: _classesToClearPenalty,
                 ),
-
                 const SizedBox(height: 24),
-
-                // ── Simulator ─────────────────────────────────────
-                _SectionLabel(label: 'SIMULATE', c: c),
-                const SizedBox(height: 10),
-
+                Text(
+                  'Future classes',
+                  style: AppTextStyles.appBarTitle.copyWith(
+                    color: c.textPrimary,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  'These changes only affect the simulation.',
+                  style: TextStyle(color: muted, fontSize: 13),
+                ),
+                const SizedBox(height: 12),
                 _SimCard(
-                  label: 'Attend future classes',
-                  sublabel: 'You show up — what happens?',
+                  label: 'Attend',
                   icon: Icons.check_circle_outline_rounded,
-                  iconColor: c.accentGreen,
+                  color: green,
+                  steps: const [5, 10, 20],
+                  onQuick: _attendMore,
                   onAdd: () => _attendMore(1),
                   onSubtract: () {
                     if (_simAttended > widget.course.attended &&
@@ -215,16 +192,14 @@ class _CourseDetailScreenState extends State<CourseDetailScreen> {
                     }
                   },
                   count: _simAttended - widget.course.attended,
-                  c: c,
                 ),
-
-                const SizedBox(height: 10),
-
+                const SizedBox(height: 12),
                 _SimCard(
-                  label: 'Bunk future classes',
-                  sublabel: 'You skip — how bad does it get?',
-                  icon: Icons.cancel_outlined,
-                  iconColor: c.accentRed,
+                  label: 'Skip',
+                  icon: Icons.remove_circle_outline_rounded,
+                  color: c.accentRed,
+                  steps: const [2, 5, 10, 20],
+                  onQuick: _bunkMore,
                   onAdd: () => _bunkMore(1),
                   onSubtract: () {
                     if (_simTotal - _simAttended >
@@ -235,43 +210,30 @@ class _CourseDetailScreenState extends State<CourseDetailScreen> {
                   count:
                       (_simTotal - _simAttended) -
                       (widget.course.total - widget.course.attended),
-                  c: c,
                 ),
-
-                const SizedBox(height: 24),
-
-                // ── Quick sim chips ───────────────────────────────
-                _SectionLabel(label: 'QUICK SIMULATE', c: c),
-                const SizedBox(height: 10),
-                _QuickChips(onAttend: _attendMore, onBunk: _bunkMore, c: c),
-              ]),
+              ],
             ),
           ),
-        ],
+        ),
       ),
     );
   }
 }
-
-// ─── Big stat card ────────────────────────────────────────────────────────────
 
 class _StatCard extends StatelessWidget {
   final CourseData course;
   final int simAttended;
   final int simTotal;
   final double simPct;
-  final bool simSafe;
+  final Color accent;
   final bool isDirty;
-  final AppColorSchemeExt c;
-
   const _StatCard({
     required this.course,
     required this.simAttended,
     required this.simTotal,
     required this.simPct,
-    required this.simSafe,
     required this.isDirty,
-    required this.c,
+    required this.accent,
   });
 
   @override
@@ -279,141 +241,175 @@ class _StatCard extends StatelessWidget {
     final origPct = course.total == 0
         ? 0.0
         : course.attended / course.total * 100;
-
+    const secondary = Color(0xFFD6D5ED);
+    const caption = TextStyle(
+      fontSize: 11,
+      fontWeight: FontWeight.w700,
+      letterSpacing: 1.1,
+      color: secondary,
+    );
+    final delta = (simPct - origPct).abs().toStringAsFixed(1);
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: c.surfaceBg,
-        borderRadius: BorderRadius.circular(AppDimens.radiusLg),
-        border: Border.all(color: c.surfaceBorder),
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFF191B31), Color(0xFF292754), Color(0xFF383277)],
+        ),
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: Colors.white12),
       ),
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // Big percentage
           Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
             children: [
-              Text(
-                '${simPct.toStringAsFixed(1)}%',
-                style: TextStyle(
-                  fontSize: 56,
-                  fontWeight: FontWeight.w800,
-                  color: course.color,
-                  height: 1.0,
-                  letterSpacing: -2,
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text('CURRENT', style: caption),
+                    const SizedBox(height: 6),
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        '${origPct.toStringAsFixed(1)}%',
+                        style: const TextStyle(
+                          fontSize: 30,
+                          fontWeight: FontWeight.w700,
+                          color: Colors.white,
+                          letterSpacing: -1,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
-              if (isDirty) ...[
-                const SizedBox(width: 10),
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
-                  child: Row(
+              const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 10),
+                child: Icon(
+                  Icons.arrow_forward_rounded,
+                  size: 22,
+                  color: Colors.white54,
+                ),
+              ),
+              Expanded(
+                child: Semantics(
+                  liveRegion: true,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
-                      Icon(
-                        simPct >= origPct
-                            ? Icons.arrow_upward_rounded
-                            : Icons.arrow_downward_rounded,
-                        size: 14,
-                        color: simPct >= origPct ? c.accentGreen : c.accentRed,
-                      ),
-                      const SizedBox(width: 2),
-                      Text(
-                        '${(simPct - origPct).abs().toStringAsFixed(1)}%',
-                        style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
-                          color: simPct >= origPct
-                              ? c.accentGreen
-                              : c.accentRed,
+                      const Text('PROJECTED', style: caption),
+                      const SizedBox(height: 6),
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          '${simPct.toStringAsFixed(1)}%',
+                          style: TextStyle(
+                            fontSize: 30,
+                            fontWeight: FontWeight.w800,
+                            color: accent,
+                            letterSpacing: -1,
+                          ),
                         ),
                       ),
                     ],
                   ),
                 ),
-              ],
+              ),
             ],
           ),
-
-          const SizedBox(height: 8),
-
-          // Sub-label
-          Text(
-            '$simAttended attended · ${simTotal - simAttended} missed · $simTotal total',
-            style: TextStyle(fontSize: 13, color: c.textMuted),
-          ),
-
-          const SizedBox(height: 16),
-
-          // Progress bar with markers
-          LayoutBuilder(
-            builder: (context, constraints) {
-              final w = constraints.maxWidth;
-              return Stack(
-                clipBehavior: Clip.none,
-                children: [
-                  // Track
-                  Container(
-                    height: 8,
-                    width: w,
-                    decoration: BoxDecoration(
-                      color: c.surfaceBorder,
-                      borderRadius: BorderRadius.circular(99),
-                    ),
-                  ),
-                  // Fill
-                  Container(
-                    height: 8,
-                    width: w * (simPct / 100).clamp(0.0, 1.0),
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        colors: simSafe
-                            ? [course.color, c.accentGreen]
-                            : [c.accentRed, course.color],
-                      ),
-                      borderRadius: BorderRadius.circular(99),
-                    ),
-                  ),
-                  // Original position marker
-                  if (isDirty)
-                    Positioned(
-                      left: w * (origPct / 100).clamp(0.0, 1.0) - 1,
-                      top: -3,
-                      child: Container(
-                        width: 2,
-                        height: 14,
-                        decoration: BoxDecoration(
-                          color: c.textSubtle,
-                          borderRadius: BorderRadius.circular(1),
-                        ),
-                      ),
-                    ),
-                  Positioned(
-                    left: w * 0.85 - 0.85,
-                    top: -4,
-                    child: Container(width: 1.5, height: 17, color: c.tick),
-                  ),
-                  // 75% tick
-                  Positioned(
-                    left: w * 0.75 - 0.75,
-                    top: -4,
-                    child: Container(width: 1.5, height: 17, color: c.tick),
-                  ),
-                ],
-              );
-            },
-          ),
-
-          const SizedBox(height: 8),
-
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          const SizedBox(height: 12),
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 8,
+            runSpacing: 6,
             children: [
-              Text('0%', style: TextStyle(fontSize: 11, color: c.textSubtle)),
               Text(
-                '75% min',
-                style: TextStyle(fontSize: 11, color: c.textSubtle),
+                '$simAttended attended · ${simTotal - simAttended} missed · $simTotal total',
+                style: const TextStyle(color: secondary, fontSize: 12),
               ),
-              Text('100%', style: TextStyle(fontSize: 11, color: c.textSubtle)),
+              if (isDirty)
+                Text(
+                  '${delta == "0.0"
+                      ? ""
+                      : simPct >= origPct
+                      ? "+"
+                      : "−"}$delta pts',
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w600,
+                    color: Colors.white,
+                    fontSize: 12,
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 20),
+          LayoutBuilder(
+            builder: (_, box) => Stack(
+              clipBehavior: Clip.none,
+              children: [
+                TweenAnimationBuilder<double>(
+                  duration: const Duration(milliseconds: 240),
+                  curve: Curves.easeOut,
+                  tween: Tween(end: (simPct / 100).clamp(0.0, 1.0)),
+                  builder: (_, value, __) => LinearProgressIndicator(
+                    value: value,
+                    minHeight: 8,
+                    color: accent,
+                    backgroundColor: Colors.white24,
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                ),
+                for (final threshold in [
+                  AttendanceThresholds.warning,
+                  AttendanceThresholds.safe,
+                ])
+                  Positioned(
+                    left: box.maxWidth * threshold / 100 - 1,
+                    top: -3,
+                    child: Container(
+                      width: 2,
+                      height: 14,
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        border: Border.all(color: Colors.black38, width: .5),
+                      ),
+                    ),
+                  ),
+                if (isDirty)
+                  Positioned(
+                    left: box.maxWidth * (origPct / 100).clamp(0.0, 1.0) - 5,
+                    top: -1,
+                    child: Container(
+                      width: 10,
+                      height: 10,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: const Color(0xFF292754),
+                        border: Border.all(color: Colors.white, width: 2),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+          const Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            spacing: 8,
+            runSpacing: 4,
+            children: [
+              Text(
+                '75% minimum',
+                style: TextStyle(fontSize: 12, color: secondary),
+              ),
+              Text(
+                '85% safe',
+                style: TextStyle(fontSize: 12, color: secondary),
+              ),
             ],
           ),
         ],
@@ -422,86 +418,56 @@ class _StatCard extends StatelessWidget {
   }
 }
 
-// ─── Status banner ────────────────────────────────────────────────────────────
-
-class _StatusBanner extends StatelessWidget {
-  final bool simSafe;
+class _Guidance extends StatelessWidget {
+  final bool safe;
+  final bool warning;
   final int bunkable;
   final int mustAttend;
   final int classesToClearPenalty;
-  final AppColorSchemeExt c;
-  final bool simWarning;
-  final bool simAtRisk;
-
-  const _StatusBanner({
-    required this.simSafe,
+  final Color color;
+  const _Guidance({
+    required this.safe,
+    required this.warning,
     required this.bunkable,
     required this.mustAttend,
-    required this.c,
-    required this.simWarning, // ← add
-    required this.simAtRisk,
     required this.classesToClearPenalty,
+    required this.color,
   });
 
   @override
   Widget build(BuildContext context) {
-    // final color = simSafe ? c.accentGreen : c.accentRed;
-    // final icon = simSafe
-    //     ? Icons.check_circle_rounded
-    //     : Icons.warning_amber_rounded;
-    // final title = simSafe
-    //     ? bunkable == 0
-    //           ? 'Right at the limit — don\'t miss any more'
-    //           : 'You can bunk $bunkable more class${bunkable == 1 ? '' : 'es'}'
-    //     : 'You must attend $mustAttend more class${mustAttend == 1 ? '' : 'es'}';
-    // final sub = simSafe
-    //     ? bunkable == 0
-    //           ? 'Attending more will give you breathing room.'
-    //           : 'Skipping ${bunkable + 1} would drop you below 75%.'
-    //     : 'Your attendance is currently below the 75% threshold.';
-    final color = simSafe
-        ? c.accentGreen
-        : simWarning
-        ? Colors.orange
-        : c.accentRed;
-
-    final icon = simSafe
-        ? Icons.check_circle_rounded
-        : simWarning
-        ? Icons.warning_amber_rounded
-        : Icons.dangerous_rounded;
-
-    final title = simSafe
-        ? bunkable == 0
-              ? 'Right at the limit — don\'t miss any more'
-              : 'You can bunk $bunkable more class${bunkable == 1 ? '' : 'es'}'
-        : simWarning
-        ? 'Penalty zone — attend $classesToClearPenalty more to clear it'
-        : 'Detained risk — attend $mustAttend classes immediately';
-
-    final sub = simSafe
-        ? 'Above 85% — no penalty applies.'
-        : simWarning
-        ? 'Between 75–85%: you\'ll face a fee penalty this semester.'
-        : 'Below 75%: you may be detained from exams.';
-
-    return Container(
-      padding: const EdgeInsets.all(16),
+    final c = AppColorSchemeExt.of(context);
+    final count = safe
+        ? bunkable
+        : warning
+        ? classesToClearPenalty
+        : mustAttend;
+    final classes = count == 1 ? 'class' : 'classes';
+    final message = safe
+        ? count == 0
+              ? 'Skipping one class would put you below 85%.'
+              : 'You can skip $count $classes and stay at or above 85%.'
+        : count == 0
+        ? 'No classes recorded yet.'
+        : 'Attend the next $count $classes to reach 85%.';
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 200),
+      padding: const EdgeInsets.all(15),
       decoration: BoxDecoration(
-        color: color.withOpacity(0.08),
-        borderRadius: BorderRadius.circular(AppDimens.radiusLg),
-        border: Border.all(color: color.withOpacity(0.25)),
+        color: color.withValues(alpha: .08),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: color.withValues(alpha: .22)),
       ),
       child: Row(
         children: [
-          Container(
-            width: 36,
-            height: 36,
-            decoration: BoxDecoration(
-              color: color.withOpacity(0.15),
-              shape: BoxShape.circle,
-            ),
-            child: Icon(icon, size: 18, color: color),
+          Icon(
+            safe
+                ? Icons.check_circle_outline_rounded
+                : warning
+                ? Icons.info_outline_rounded
+                : Icons.warning_amber_rounded,
+            color: color,
+            size: 23,
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -509,15 +475,28 @@ class _StatusBanner extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  title,
+                  safe
+                      ? 'Safe'
+                      : warning
+                      ? 'Moderate · Penalty zone'
+                      : count == 0
+                      ? 'No attendance yet'
+                      : 'At risk · Below 75%',
                   style: TextStyle(
-                    fontSize: 13,
+                    color: color,
                     fontWeight: FontWeight.w700,
-                    color: c.textPrimary,
+                    fontSize: 14,
                   ),
                 ),
-                const SizedBox(height: 2),
-                Text(sub, style: TextStyle(fontSize: 12, color: c.textMuted)),
+                const SizedBox(height: 3),
+                Text(
+                  message,
+                  style: TextStyle(
+                    color: c.textPrimary.withValues(alpha: .82),
+                    fontSize: 13,
+                    height: 1.35,
+                  ),
+                ),
               ],
             ),
           ),
@@ -526,207 +505,133 @@ class _StatusBanner extends StatelessWidget {
     );
   }
 }
-
-// ─── Sim card ─────────────────────────────────────────────────────────────────
 
 class _SimCard extends StatelessWidget {
-  final String label;
-  final String sublabel;
-  final IconData icon;
-  final Color iconColor;
-  final VoidCallback onAdd;
-  final VoidCallback onSubtract;
-  final int count;
-  final AppColorSchemeExt c;
-
   const _SimCard({
     required this.label,
-    required this.sublabel,
     required this.icon,
-    required this.iconColor,
+    required this.color,
+    required this.steps,
+    required this.onQuick,
+    required this.count,
     required this.onAdd,
     required this.onSubtract,
-    required this.count,
-    required this.c,
   });
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.fromLTRB(16, 14, 12, 14),
-      decoration: BoxDecoration(
-        color: c.surfaceBg,
-        borderRadius: BorderRadius.circular(AppDimens.radiusLg),
-        border: Border.all(color: c.surfaceBorder),
-      ),
-      child: Row(
-        children: [
-          Icon(icon, size: 20, color: iconColor),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  label,
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                    color: c.textPrimary,
-                  ),
-                ),
-                Text(
-                  sublabel,
-                  style: TextStyle(fontSize: 11, color: c.textMuted),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 8),
-          // Counter
-          Row(
-            children: [
-              _CircleButton(
-                icon: Icons.remove_rounded,
-                onTap: onSubtract,
-                enabled: count > 0,
-                c: c,
-              ),
-              SizedBox(
-                width: 32,
-                child: Text(
-                  '$count',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w700,
-                    color: count > 0 ? iconColor : c.textMuted,
-                  ),
-                ),
-              ),
-              _CircleButton(
-                icon: Icons.add_rounded,
-                onTap: onAdd,
-                enabled: true,
-                c: c,
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _CircleButton extends StatelessWidget {
+  final String label;
   final IconData icon;
-  final VoidCallback onTap;
-  final bool enabled;
-  final AppColorSchemeExt c;
-
-  const _CircleButton({
-    required this.icon,
-    required this.onTap,
-    required this.enabled,
-    required this.c,
-  });
+  final Color color;
+  final List<int> steps;
+  final ValueChanged<int> onQuick;
+  final int count;
+  final VoidCallback onAdd;
+  final VoidCallback onSubtract;
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: enabled ? onTap : null,
-      child: Container(
-        width: 32,
-        height: 32,
-        decoration: BoxDecoration(
-          color: enabled ? c.surfaceBorder : c.surfaceBorder.withOpacity(0.4),
-          shape: BoxShape.circle,
-        ),
-        child: Icon(
-          icon,
-          size: 16,
-          color: enabled ? c.textPrimary : c.textSubtle,
-        ),
-      ),
-    );
-  }
-}
-
-// ─── Quick sim chips ──────────────────────────────────────────────────────────
-
-class _QuickChips extends StatelessWidget {
-  final void Function(int) onAttend;
-  final void Function(int) onBunk;
-  final AppColorSchemeExt c;
-
-  const _QuickChips({
-    required this.onAttend,
-    required this.onBunk,
-    required this.c,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Wrap(
-      spacing: 8,
-      runSpacing: 8,
+    final c = AppColorSchemeExt.of(context);
+    final heading = Row(
+      mainAxisSize: MainAxisSize.min,
       children: [
-        _chip(context, 'Attend 5', c.accentGreen, () => onAttend(5)),
-        _chip(context, 'Attend 10', c.accentGreen, () => onAttend(10)),
-        _chip(context, 'Attend 20', c.accentGreen, () => onAttend(20)),
-        _chip(context, 'Bunk 5', c.accentRed, () => onBunk(5)),
-        _chip(context, 'Bunk 10', c.accentRed, () => onBunk(10)),
-        _chip(context, 'Bunk 20', c.accentRed, () => onBunk(20)),
-        _chip(context, 'Bunk 2', c.accentRed, () => onBunk(2)),
-      ],
-    );
-  }
-
-  Widget _chip(
-    BuildContext context,
-    String label,
-    Color color,
-    VoidCallback onTap,
-  ) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-        decoration: BoxDecoration(
-          color: color.withOpacity(0.08),
-          borderRadius: BorderRadius.circular(AppDimens.radiusPill),
-          border: Border.all(color: color.withOpacity(0.25)),
-        ),
-        child: Text(
+        Icon(icon, color: color, size: 21),
+        const SizedBox(width: 8),
+        Text(
           label,
           style: TextStyle(
-            fontSize: 12,
-            fontWeight: FontWeight.w600,
-            color: color,
+            fontWeight: FontWeight.w700,
+            fontSize: 16,
+            color: c.textPrimary,
           ),
         ),
-      ),
+      ],
     );
-  }
-}
-
-// ─── Section label ────────────────────────────────────────────────────────────
-
-class _SectionLabel extends StatelessWidget {
-  final String label;
-  final AppColorSchemeExt c;
-
-  const _SectionLabel({required this.label, required this.c});
-
-  @override
-  Widget build(BuildContext context) {
-    return Text(
-      label,
-      style: TextStyle(
-        fontSize: 11,
-        fontWeight: FontWeight.w600,
-        letterSpacing: 1.4,
-        color: c.textMuted,
+    final controls = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        IconButton(
+          tooltip: '$label one fewer',
+          onPressed: count > 0 ? onSubtract : null,
+          style: IconButton.styleFrom(
+            backgroundColor: c.divider,
+            foregroundColor: c.textPrimary,
+            disabledForegroundColor: c.textMuted,
+          ),
+          icon: const Icon(Icons.remove_rounded, size: 21),
+        ),
+        ConstrainedBox(
+          constraints: const BoxConstraints(minWidth: 44),
+          child: Text(
+            '$count',
+            textAlign: TextAlign.center,
+            style: AppTextStyles.statValue.copyWith(
+              color: count > 0 ? color : c.textPrimary,
+            ),
+          ),
+        ),
+        IconButton(
+          tooltip: '$label one more',
+          onPressed: onAdd,
+          style: IconButton.styleFrom(
+            backgroundColor: color.withValues(alpha: .13),
+            foregroundColor: color,
+          ),
+          icon: const Icon(Icons.add_rounded, size: 21),
+        ),
+      ],
+    );
+    return Material(
+      color: c.surfaceBg,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(18),
+        side: BorderSide(color: c.surfaceBorder),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 6,
+              runSpacing: 4,
+              children: [heading, controls],
+            ),
+            const SizedBox(height: 4),
+            Row(
+              children: [
+                for (final n in steps) ...[
+                  if (n != steps.first) const SizedBox(width: 8),
+                  Expanded(
+                    child: Semantics(
+                      label: '$label $n classes',
+                      excludeSemantics: true,
+                      button: true,
+                      onTap: () => onQuick(n),
+                      child: TextButton(
+                        style: TextButton.styleFrom(
+                          backgroundColor: color.withValues(alpha: .08),
+                          foregroundColor: color,
+                          padding: const EdgeInsets.symmetric(horizontal: 4),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                        ),
+                        onPressed: () => onQuick(n),
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            '+$n',
+                            style: const TextStyle(fontWeight: FontWeight.w700),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }

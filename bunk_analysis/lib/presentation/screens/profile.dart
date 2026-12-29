@@ -94,12 +94,13 @@ class ProfileBody extends StatelessWidget {
     showAboutDialog(
       context: context,
       applicationName: 'NSync',
-      applicationVersion: '1.1.1',
+      applicationVersion: '2.0.0',
       children: [
+        const SizedBox(height: 16),
+        const Text('Creators', style: AppTextStyles.courseName),
         for (final link in [
           ('P Devdat', 'https://github.com/devdat2021'),
           ('Pramukh A Nayak', 'https://github.com/pramukhnayak7'),
-          ('Source code', 'https://github.com/devdat2021/NSync'),
         ])
           ListTile(
             contentPadding: EdgeInsets.zero,
@@ -107,6 +108,14 @@ class ProfileBody extends StatelessWidget {
             trailing: const Icon(Icons.open_in_new, size: 18),
             onTap: () => launchUrl(Uri.parse(link.$2)),
           ),
+        const Divider(),
+        ListTile(
+          contentPadding: EdgeInsets.zero,
+          leading: const Icon(Icons.code_rounded),
+          title: const Text('Source code'),
+          onTap: () =>
+              launchUrl(Uri.parse('https://github.com/devdat2021/NSync')),
+        ),
       ],
     );
   }

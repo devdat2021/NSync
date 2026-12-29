@@ -79,6 +79,24 @@ Widget demo({
 }
 
 void main() {
+  testWidgets('About separates the creators from the source link', (
+    tester,
+  ) async {
+    await tester.pumpWidget(demo());
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Profile'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('About NSync'));
+      await tester.pumpAndSettle();
+    await tester.tap(find.text('About NSync'));
+    await tester.pumpAndSettle();
+    expect(find.byType(AboutDialog), findsOneWidget);
+    final labels = ['Creators', 'P Devdat', 'Pramukh A Nayak', 'Source code'];
+    final positions = labels
+        .map((s) => tester.getCenter(find.text(s)).dy)
+        .toList();
+    expect(positions, orderedEquals([...positions]..sort()));
+  });
   for (final dark in [true, false]) {
     testWidgets(
       'course filters, navigation and profile in ${dark ? "dark" : "light"} mode',
