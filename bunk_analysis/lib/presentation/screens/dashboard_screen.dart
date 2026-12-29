@@ -4,17 +4,14 @@ import '../screens/login_screen.dart';
 import '../../core/security/credential_vault.dart';
 import '../../navbar.dart';
 import '../../data/repositories/attendance_data.dart';
-import '../../core/constants/app_colors.dart';
 import '../../data/models/course_attendance.dart';
-import '../../presentation/screens/widgets/attendance_card.dart';
+import 'widgets/home_view.dart';
+import 'profile.dart';
+import 'results.dart';
+import 'materials.dart';
 import '../../data/providers/portal_scrapper.dart';
-import '../../presentation/screens/widgets/overall_stats.dart';
-// import '../../presentation/screens/widgets/appbar.dart';
-import '../../presentation/screens/widgets/resources_card.dart';
 import '../../utils/analytics.dart';
 import '../../utils/update_alert.dart';
-
-// ─── Placeholder courses ──────────────────────────────────────────────────────
 
 List<CourseData> _Courses = [];
 
@@ -27,7 +24,6 @@ class HomePage extends StatefulWidget {
 }
 
 class _MyHomePageState extends State<HomePage> {
-  String _selectedSection = 'Home';
   String regno = '';
   String userName = '';
   String email = '';
@@ -137,13 +133,6 @@ class _MyHomePageState extends State<HomePage> {
     }
   }
 
-  void _selectSection(String section) {
-    setState(() {
-      _selectedSection = section;
-    });
-    Navigator.of(context).pop();
-  }
-
   bool _loggingOut = false;
   void _handleLogout() async {
     _loggingOut = true;
@@ -171,98 +160,29 @@ class _MyHomePageState extends State<HomePage> {
 
   @override
   Widget build(BuildContext context) {
-    final c = AppColorSchemeExt.of(context);
-    return Scaffold(
-      backgroundColor: c.pageBg,
-      drawer: CustomSideBar(
-        userName: userName,
-        userEmail: email,
-        userMobile: regno,
-        usn: usn,
-        onSectionSelected: _selectSection,
-        onLogout: _handleLogout,
-      ),
-      appBar: AppBar(
-        backgroundColor: c.surfaceBg,
-        foregroundColor: c.textPrimary,
-
-        title: Text(
-          widget.title,
-          style: AppTextStyles.appBarTitle.copyWith(color: c.textPrimary),
-        ),
-        elevation: 0,
-        bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(1),
-          child: Container(height: 1, color: c.surfaceBorder),
-        ),
-      ),
-      body: _buildBody(),
-    );
-  }
-
-  Widget _buildBody() {
-    final c = AppColorSchemeExt.of(context);
-
-    // Swap content based on selected sidebar section
-    switch (_selectedSection) {
-      case 'Home':
-        return AttendanceView(
+    return AppTabs(
+      pageBuilder: (tab, select) => switch (tab) {
+        AppTab.home => HomeView(
+          name: userName,
+          courses: _Courses,
+          loading: _loading,
+          updated: _lastUpdatedLabel(),
+          onProfile: () => select(AppTab.profile),
+          onResources: () => select(AppTab.resources),
           onRefresh: () async {
             await AnalyticsService.logAttendanceRefresh(forced: true);
             await _loadAttendance(force: true);
           },
-          courses: _Courses,
-          topChildren: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
-              child: Text(
-                'Hey, $userName 👋',
-                style: TextStyle(
-                  fontSize: 22,
-                  fontWeight: FontWeight.w700,
-                  color: AppColorSchemeExt.of(context).textPrimary,
-                  letterSpacing: -0.3,
+        ),
+        AppTab.resources =>
+          _loading
+              ? const Center(child: CircularProgressIndicator())
+              : ResourcesView(
+                  courseNames: _Courses.map((course) => course.name).toList(),
                 ),
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-              child: AttendanceSummaryCard(courses: _Courses),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-              child: ResourcesBanner(courses: _Courses),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    'YOUR COURSES',
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                      letterSpacing: 1.4,
-                      color: c.textPrimary,
-                    ),
-                  ),
-                  Text(
-                    _lastUpdatedLabel(),
-                    style: AppTextStyles.statLabel.copyWith(color: c.textMuted),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        );
-      default:
-        return Center(
-          child: Text(
-            _selectedSection,
-            style: TextStyle(color: c.textMuted, fontSize: 18),
-          ),
-        );
-    }
+        AppTab.results => const ResultsScreen(),
+        AppTab.profile => ProfileScreen(onLogout: _handleLogout),
+      },
+    );
   }
 }

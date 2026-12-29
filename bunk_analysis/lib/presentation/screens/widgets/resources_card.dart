@@ -1,84 +1,79 @@
 import 'package:flutter/material.dart';
 import '../../../core/constants/app_colors.dart';
-import '../under_development.dart';
-import '../materials.dart';
-import '../../../data/repositories/attendance_data.dart';
-import '/../data/models/course_attendance.dart';
+import '../ia_marks.dart';
 
-class ResourcesBanner extends StatelessWidget {
-  final List<CourseData> courses;
-  const ResourcesBanner({super.key, required this.courses});
+class HomeShortcuts extends StatelessWidget {
+  const HomeShortcuts({super.key, required this.onResources});
+  final VoidCallback onResources;
 
   @override
   Widget build(BuildContext context) {
     final c = AppColorSchemeExt.of(context);
-
-    return GestureDetector(
-      onTap: () {
-        final courseNames = courses.map((course) => course.name).toList();
-        Navigator.push(
-          context,
-          MaterialPageRoute(
-            builder: (_) => ResourcesView(courseNames: courseNames),
-          ),
-        );
-      },
-      // onTap: () {
-      //   Navigator.push(
-      //     context,
-      //     MaterialPageRoute(builder: (_) => const ResourcesView()),
-      //   );
-      //   // Navigator.push(
-      //   //   context,
-      //   //   MaterialPageRoute(builder: (_) => const UnderDevelopmentPage()),
-      //   // );
-      // },
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-        decoration: BoxDecoration(
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    Widget shortcut(
+      String label,
+      IconData icon,
+      Color color,
+      VoidCallback onTap,
+    ) {
+      return Expanded(
+        child: Material(
           color: c.surfaceBg,
-          borderRadius: BorderRadius.circular(AppDimens.radiusLg),
-          border: Border.all(color: c.surfaceBorder),
-        ),
-        child: Row(
-          children: [
-            Container(
-              width: 38,
-              height: 38,
-              decoration: BoxDecoration(
-                color: c.accentGreen.withOpacity(0.1),
-                borderRadius: BorderRadius.circular(AppDimens.radiusMd),
-                border: Border.all(color: c.accentGreen.withOpacity(0.25)),
-              ),
-              child: Icon(
-                Icons.menu_book_rounded,
-                size: 18,
-                color: c.accentGreen,
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+            side: BorderSide(color: c.surfaceBorder),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onTap,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 13),
+              child: Row(
                 children: [
-                  Text(
-                    'PYQs & Resources',
-                    style: AppTextStyles.courseName.copyWith(
-                      color: c.textPrimary,
+                  Icon(icon, size: 20, color: color),
+                  const SizedBox(width: 9),
+                  Expanded(
+                    child: Text(
+                      label,
+                      style: TextStyle(
+                        color: c.textPrimary,
+                        fontWeight: FontWeight.w600,
+                        fontSize: 13,
+                      ),
                     ),
                   ),
-                  const SizedBox(height: 2),
-                  Text(
-                    'Browse materials for your courses',
-                    style: AppTextStyles.statLabel.copyWith(color: c.textMuted),
+                  Icon(
+                    Icons.arrow_forward_ios_rounded,
+                    color: c.textMuted,
+                    size: 11,
                   ),
                 ],
               ),
             ),
-            Icon(Icons.arrow_forward_rounded, size: 16, color: c.textSubtle),
-          ],
+          ),
         ),
-      ),
+      );
+    }
+
+    return Row(
+      children: [
+        shortcut(
+          'IA Marks',
+          Icons.fact_check_outlined,
+          dark ? c.accentGreen : const Color(0xFF396900),
+          () => Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => const IaMarksScreen()),
+          ),
+        ),
+        const SizedBox(width: 10),
+        shortcut(
+          'PYQs & notes',
+          Icons.auto_stories_outlined,
+          dark ? const Color(0xFFB7AFFF) : const Color(0xFF5144B5),
+          onResources,
+        ),
+      ],
     );
   }
 }

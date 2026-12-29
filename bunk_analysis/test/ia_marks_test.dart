@@ -1,9 +1,7 @@
-import 'dart:ui' as ui;
-
 import 'package:bunk_analysis/core/constants/app_colors.dart';
 import 'package:bunk_analysis/data/models/ia_marks.dart';
 import 'package:bunk_analysis/data/providers/portal_scrapper.dart';
-import 'package:bunk_analysis/navbar.dart';
+import 'package:bunk_analysis/presentation/screens/widgets/resources_card.dart';
 import 'package:bunk_analysis/presentation/screens/ia_marks.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
@@ -92,48 +90,26 @@ void main() {
     expect(find.text('12 / 15'), findsOneWidget);
   });
 
-  testWidgets('sidebar opens IA marks and reloads without stored credentials', (
-    tester,
-  ) async {
-    FlutterSecureStorage.setMockInitialValues({});
-    // The existing drawer requests a student photo. Keep this test offline.
-    const photo = NetworkImage(
-      'https://university-student-photos.s3.ap-south-1.amazonaws.com/049/student_photos/demo.JPG',
-    );
-    final recorder = ui.PictureRecorder();
-    ui.Canvas(recorder);
-    final picture = recorder.endRecording();
-    final image = picture.toImageSync(1, 1);
-    picture.dispose();
-    imageCache.putIfAbsent(
-      photo,
-      () => OneFrameImageStreamCompleter(Future.value(ImageInfo(image: image))),
-    );
-    addTearDown(() => imageCache.evict(photo));
-    await tester.pumpWidget(
-      MaterialApp(
-        theme: AppTheme.light,
-        home: Scaffold(
-          body: CustomSideBar(
-            userName: 'Example',
-            userEmail: '',
-            userMobile: '',
-            usn: 'demo',
-            onSectionSelected: (_) {},
-            onLogout: () {},
-          ),
+  testWidgets(
+    'Home shortcut opens IA marks and reloads without stored credentials',
+    (tester) async {
+      FlutterSecureStorage.setMockInitialValues({});
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light,
+          home: Scaffold(body: HomeShortcuts(onResources: () {})),
         ),
-      ),
-    );
-    await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('IA Marks'));
-    await tester.tap(find.text('IA Marks'));
-    await tester.pumpAndSettle();
-    expect(find.byType(IaMarksScreen), findsOneWidget);
-    expect(find.textContaining('Portal verification'), findsOneWidget);
-    await tester.tap(find.text('Reload IA marks'));
-    await tester.pumpAndSettle();
-    expect(tester.takeException(), isNull);
-    expect(find.text('Reload IA marks'), findsOneWidget);
-  });
+      );
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('IA Marks'));
+      await tester.tap(find.text('IA Marks'));
+      await tester.pumpAndSettle();
+      expect(find.byType(IaMarksScreen), findsOneWidget);
+      expect(find.textContaining('Portal verification'), findsOneWidget);
+      await tester.tap(find.text('Reload IA marks'));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.text('Reload IA marks'), findsOneWidget);
+    },
+  );
 }

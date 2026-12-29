@@ -4,230 +4,132 @@ import '../../../core/constants/app_colors.dart';
 
 class AttendanceSummaryCard extends StatelessWidget {
   final List<CourseData> courses;
-
   const AttendanceSummaryCard({super.key, required this.courses});
 
   @override
   Widget build(BuildContext context) {
-    final c = AppColorSchemeExt.of(context);
-
-    // ── Aggregates ──────────────────────────────────────────────────
     final totalAttended = courses.fold(0, (sum, c) => sum + c.attended);
     final totalConducted = courses.fold(0, (sum, c) => sum + c.total);
     final overallPct = totalConducted == 0
         ? 0.0
         : totalAttended / totalConducted * 100;
-    // In AttendanceSummaryCard
-
     final atRisk = courses.where((c) => c.isAtRisk).length;
     final inPenalty = courses.where((c) => c.isWarning).length;
     final progressFraction = (overallPct / 100).clamp(0.0, 1.0);
-    final isSafe = overallPct >= 75;
-
+    final safe = courses.where((c) => c.isSafe).length;
+    const lime = AppColors.accentGreenDark;
+    const muted = Color(0xFFD0D0E9);
+    final summary = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          'OVERALL ATTENDANCE',
+          style: TextStyle(
+            color: muted,
+            fontSize: 10.5,
+            letterSpacing: 1.2,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        const SizedBox(height: 6),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            totalConducted == 0 ? '—' : '${overallPct.toStringAsFixed(1)}%',
+            style: const TextStyle(
+              color: Colors.white,
+              fontWeight: FontWeight.w800,
+              fontSize: 39,
+              letterSpacing: -1.5,
+              height: 1.15,
+            ),
+          ),
+        ),
+        const SizedBox(height: 5),
+        Text(
+          '$totalAttended of $totalConducted classes attended',
+          style: const TextStyle(color: muted, fontSize: 12),
+        ),
+      ],
+    );
     return Container(
-      padding: const EdgeInsets.fromLTRB(20, 18, 20, 16),
       decoration: BoxDecoration(
-        color: c.surfaceBg,
-        borderRadius: BorderRadius.circular(AppDimens.radiusLg),
-        border: Border.all(color: c.surfaceBorder),
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFF191B31), Color(0xFF292754), Color(0xFF383277)],
+        ),
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: Colors.white12),
       ),
+      padding: const EdgeInsets.fromLTRB(20, 19, 20, 16),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // ── Row 1: label + at-risk badge ──────────────────────────
           Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Left: label + big percentage
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Overall attendance',
-                      style: AppTextStyles.statLabel.copyWith(
-                        color: c.textMuted,
-                        fontSize: 12,
-                        fontWeight: FontWeight.bold,
+              Expanded(child: summary),
+              const SizedBox(width: 12),
+              ExcludeSemantics(
+                child: SizedBox.square(
+                  dimension: 80,
+                  child: Stack(
+                    alignment: Alignment.center,
+                    fit: StackFit.expand,
+                    children: [
+                      TweenAnimationBuilder<double>(
+                        duration: const Duration(milliseconds: 650),
+                        curve: Curves.easeOutCubic,
+                        tween: Tween(begin: 0, end: progressFraction),
+                        builder: (_, v, __) => CircularProgressIndicator(
+                          value: v,
+                          strokeCap: StrokeCap.round,
+                          strokeWidth: 7,
+                          backgroundColor: Colors.white12,
+                          color: lime,
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 5),
+                      const Center(
+                        child: Icon(
+                          Icons.event_available_outlined,
+                          size: 31,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 18),
+          const Divider(height: 1, color: Colors.white12),
+          const SizedBox(height: 13),
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final item in [
+                (lime, '$safe Safe'),
+                (const Color(0xFFFFC45C), '$inPenalty Moderate'),
+                (const Color(0xFFFF8098), '$atRisk At risk'),
+              ])
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.circle, size: 7, color: item.$1),
+                    const SizedBox(width: 6),
                     Text(
-                      '${overallPct.toStringAsFixed(1)}%',
-                      style: TextStyle(
-                        fontSize: 38,
-                        fontWeight: FontWeight.w800,
-                        color: c.textPrimary,
-                        height: 1.0,
-                        letterSpacing: -1,
+                      item.$2,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w600,
+                        fontSize: 12,
                       ),
                     ),
                   ],
                 ),
-              ),
-              // Right side of summary card
-              // Column(
-              //   crossAxisAlignment: CrossAxisAlignment.end,
-              //   children: [
-              //     // At risk row
-              //     Row(
-              //       mainAxisSize: MainAxisSize.min,
-              //       crossAxisAlignment: CrossAxisAlignment.baseline,
-              //       textBaseline: TextBaseline.alphabetic,
-              //       children: [
-              //         Text(
-              //           '$atRisk',
-              //           style: TextStyle(
-              //             fontSize: 24,
-              //             fontWeight: FontWeight.w800,
-              //             color: atRisk > 0 ? c.accentRed : c.textMuted,
-              //             height: 1.0,
-              //           ),
-              //         ),
-              //         const SizedBox(width: 4),
-              //         Text(
-              //           'at risk',
-              //           style: TextStyle(fontSize: 11, color: c.textMuted),
-              //         ),
-              //       ],
-              //     ),
-              //     const SizedBox(height: 4),
-              //     // Penalty row
-              //     Row(
-              //       mainAxisSize: MainAxisSize.min,
-              //       crossAxisAlignment: CrossAxisAlignment.baseline,
-              //       textBaseline: TextBaseline.alphabetic,
-              //       children: [
-              //         Text(
-              //           '$inPenalty',
-              //           style: TextStyle(
-              //             fontSize: 24,
-              //             fontWeight: FontWeight.w800,
-              //             color: inPenalty > 0 ? Colors.orange : c.textMuted,
-              //             height: 1.0,
-              //           ),
-              //         ),
-              //         const SizedBox(width: 4),
-              //         Text(
-              //           'penalty',
-              //           style: TextStyle(fontSize: 11, color: c.textMuted),
-              //         ),
-              //       ],
-              //     ),
-              //   ],
-              // ),
-              // Right: at-risk count
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Text(
-                    '$atRisk',
-                    style: TextStyle(
-                      fontSize: 28,
-                      fontWeight: FontWeight.w800,
-                      color: atRisk > 0 ? c.accentRed : c.textMuted,
-                      height: 1.3,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    'courses at risk',
-                    style: AppTextStyles.statLabel.copyWith(
-                      color: c.textMuted,
-                      fontSize: 11,
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-
-          const SizedBox(height: 14),
-
-          // ── Progress bar ──────────────────────────────────────────
-          LayoutBuilder(
-            builder: (context, constraints) {
-              final barWidth = constraints.maxWidth;
-              return Stack(
-                clipBehavior: Clip.none,
-                children: [
-                  // Track
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(99),
-                    child: Container(
-                      height: 6,
-                      color: Colors.white.withOpacity(0.05),
-                      child: FractionallySizedBox(
-                        alignment: Alignment.centerLeft,
-                        widthFactor: progressFraction,
-                        child: Container(
-                          decoration: BoxDecoration(
-                            gradient: LinearGradient(
-                              colors: isSafe
-                                  ? [
-                                      c.accentGreen.withOpacity(0.6),
-                                      c.accentGreen,
-                                    ]
-                                  : [c.accentRed, c.accentRed.withOpacity(0.7)],
-                            ),
-                            borderRadius: BorderRadius.circular(99),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                  // 75% tick (danger)
-                  Positioned(
-                    left: barWidth * 0.75 - 0.75,
-                    top: -4,
-                    child: Container(
-                      width: 1.5,
-                      height: 16,
-                      color: c.accentRed.withOpacity(0.5),
-                    ),
-                  ),
-                  // 85% tick (safe)
-                  Positioned(
-                    left: barWidth * 0.85 - 0.75,
-                    top: -4,
-                    child: Container(
-                      width: 1.5,
-                      height: 16,
-                      color: c.accentGreen.withOpacity(0.6),
-                    ),
-                  ),
-                  // 75% tick
-                  // Positioned(
-                  //   left: barWidth * 0.75 - 0.5,
-                  //   top: -3,
-                  //   child: Container(
-                  //     width: 1.5,
-                  //     height: 12,
-                  //     decoration: BoxDecoration(
-                  //       color: Colors.white.withOpacity(0.35),
-                  //       borderRadius: BorderRadius.circular(1),
-                  //     ),
-                  //   ),
-                  // ),
-                ],
-              );
-            },
-          ),
-
-          const SizedBox(height: 10),
-
-          // ── Row 3: classes count + min label ─────────────────────
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                '$totalAttended/$totalConducted classes',
-                style: AppTextStyles.statLabel.copyWith(color: c.textMuted),
-              ),
-              Text(
-                'min 75%',
-                style: AppTextStyles.statLabel.copyWith(color: c.textSubtle),
-              ),
             ],
           ),
         ],

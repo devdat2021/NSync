@@ -3,7 +3,6 @@
 import 'package:flutter/material.dart';
 import '../../main.dart'; // for themeModeNotifier
 import '../../core/constants/app_colors.dart';
-import 'profile.dart';
 import '../../utils/analytics.dart';
 
 class SettingsScreen extends StatefulWidget {
@@ -78,18 +77,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
           // ── Section: Account ─────────────────────────────────────────
           _SectionHeader(label: 'Account', color: c.textMuted),
           const SizedBox(height: 8),
-
-          _SettingsTile(
-            icon: Icons.person_outline_rounded,
-            label: 'Profile',
-            subtitle: 'View your account details',
-            onTap: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(builder: (_) => const ProfileScreen()),
-              );
-            },
-          ),
 
           _SettingsTile(
             icon: Icons.lock_outline_rounded,

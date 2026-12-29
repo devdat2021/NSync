@@ -1,4 +1,6 @@
-// lib/presentation/screens/profile_screen.dart
+import 'package:url_launcher/url_launcher.dart';
+import 'settings.dart';
+import 'terms_and_conditions.dart';
 
 import 'package:flutter/material.dart';
 import 'package:cached_network_image/cached_network_image.dart';
@@ -6,7 +8,8 @@ import '../../core/constants/app_colors.dart';
 import '../../data/repositories/attendance_data.dart';
 
 class ProfileScreen extends StatefulWidget {
-  const ProfileScreen({super.key});
+  final VoidCallback onLogout;
+  const ProfileScreen({super.key, required this.onLogout});
 
   @override
   State<ProfileScreen> createState() => _ProfileScreenState();
@@ -38,37 +41,75 @@ class _ProfileScreenState extends State<ProfileScreen> {
     return Scaffold(
       backgroundColor: c.pageBg,
       appBar: AppBar(
-        backgroundColor: c.surfaceBg,
+        backgroundColor: c.pageBg,
         foregroundColor: c.textPrimary,
-        elevation: 0,
+        surfaceTintColor: Colors.transparent,
         title: Text(
           'Profile',
           style: AppTextStyles.appBarTitle.copyWith(color: c.textPrimary),
         ),
-        bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(1),
-          child: Container(height: 1, color: c.surfaceBorder),
-        ),
       ),
       body: _loading
           ? Center(child: CircularProgressIndicator(color: c.accentGreen))
-          : _profile == null
-          ? Center(
-              child: Text(
-                'Could not load profile.',
-                style: AppTextStyles.statLabel.copyWith(color: c.textMuted),
+          : Align(
+              alignment: Alignment.topCenter,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 680),
+                child: ProfileBody(
+                  profile: _profile ?? const {},
+                  onLogout: widget.onLogout,
+                ),
               ),
-            )
-          : _ProfileBody(profile: _profile!),
+            ),
     );
   }
 }
 
-// ─── Body ─────────────────────────────────────────────────────────────────────
-
-class _ProfileBody extends StatelessWidget {
+class ProfileBody extends StatelessWidget {
   final Map<String, dynamic> profile;
-  const _ProfileBody({required this.profile});
+  final VoidCallback onLogout;
+  const ProfileBody({super.key, required this.profile, required this.onLogout});
+
+  void _confirmLogout(BuildContext context) {
+    showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Log out of NSync?'),
+        content: const Text(
+          'Your saved sign-in details and cached data will be cleared from this device.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(onPressed: onLogout, child: const Text('Log out')),
+        ],
+      ),
+    );
+  }
+
+  void _about(BuildContext context) {
+    showAboutDialog(
+      context: context,
+      applicationName: 'NSync',
+      applicationVersion: '1.1.1',
+      children: [
+        for (final link in [
+          ('P Devdat', 'https://github.com/devdat2021'),
+          ('Pramukh A Nayak', 'https://github.com/pramukhnayak7'),
+          ('Source code', 'https://github.com/devdat2021/NSync'),
+        ])
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            title: Text(link.$1),
+            trailing: const Icon(Icons.open_in_new, size: 18),
+            onTap: () => launchUrl(Uri.parse(link.$2)),
+          ),
+      ],
+    );
+  }
 
   String _get(String key, [String fallback = '—']) =>
       profile[key]?.toString().isNotEmpty == true
@@ -80,118 +121,173 @@ class _ProfileBody extends StatelessWidget {
     final c = AppColorSchemeExt.of(context);
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 24, 16, 32),
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
       children: [
         // ── Avatar + name hero ─────────────────────────────────────────
-        _AvatarHero(
-          photoUrl: _get('photopath'),
-          name: _get('fname'),
-          usn: _get('strRegno'),
-          degree: _get('degree'),
-          c: c,
-        ),
+        if (profile.isNotEmpty) ...[
+          _AvatarHero(
+            photoUrl: _get('photopath'),
+            name: _get('fname'),
+            usn: _get('strRegno'),
+            degree: _get('degree'),
+            c: c,
+          ),
 
+          const SizedBox(height: 24),
+
+          _SectionHeader(label: 'Account', c: c),
+          const SizedBox(height: 8),
+          _InfoCard(
+            title: 'Personal information',
+            icon: Icons.person_outline_rounded,
+            rows: [
+              _InfoRow(
+                icon: Icons.badge_outlined,
+                label: 'Full name',
+                value: _get('fname'),
+              ),
+              _InfoRow(
+                icon: Icons.person_outline_rounded,
+                label: 'Father',
+                value: _get('ffatname'),
+              ),
+              _InfoRow(
+                icon: Icons.person_outline_rounded,
+                label: 'Mother',
+                value: _get('fmotname'),
+              ),
+              _InfoRow(
+                icon: Icons.category_outlined,
+                label: 'Category',
+                value: _get('category'),
+              ),
+            ],
+          ),
+
+          const SizedBox(height: 8),
+          _InfoCard(
+            title: 'Academic information',
+            icon: Icons.school_outlined,
+            rows: [
+              _InfoRow(
+                icon: Icons.school_outlined,
+                label: 'College',
+                value: _get('college'),
+              ),
+              _InfoRow(
+                icon: Icons.numbers_rounded,
+                label: 'USN',
+                value: _get('strRegno'),
+              ),
+              _InfoRow(
+                icon: Icons.book_outlined,
+                label: 'Programme',
+                value: _get('degree'),
+              ),
+              _InfoRow(
+                icon: Icons.tag_rounded,
+                label: 'Degree code',
+                value: _get('fdegree'),
+              ),
+              _InfoRow(
+                icon: Icons.account_balance_outlined,
+                label: 'Fee type',
+                value: _get('feetype'),
+              ),
+            ],
+          ),
+
+          const SizedBox(height: 8),
+          _InfoCard(
+            title: 'Contact information',
+            icon: Icons.alternate_email_rounded,
+            rows: [
+              _InfoRow(
+                icon: Icons.email_outlined,
+                label: 'Email',
+                value: _get('strEmail'),
+              ),
+              _InfoRow(
+                icon: Icons.phone_outlined,
+                label: 'Mobile',
+                value: _get('strMobile'),
+              ),
+              _InfoRow(
+                icon: Icons.phone_callback_outlined,
+                label: 'Parent mobile',
+                value: _get('strParentMob'),
+              ),
+            ],
+          ),
+        ] else
+          const Text('Could not load profile.'),
         const SizedBox(height: 24),
-
-        // ── Exam banner ────────────────────────────────────────────────
-        // _ExamBanner(
-        //   examName: _get('fexamname'),
-        //   examDate: _get('fexamdate'),
-        //   c: c,
-        // ),
-        const SizedBox(height: 24),
-
-        // ── Personal details ───────────────────────────────────────────
-        _SectionHeader(label: 'Personal', c: c),
+        _SectionHeader(label: 'Preferences & support', c: c),
         const SizedBox(height: 8),
-        _InfoCard(
-          rows: [
-            _InfoRow(
-              icon: Icons.badge_outlined,
-              label: 'Full name',
-              value: _get('fname'),
-            ),
-            _InfoRow(
-              icon: Icons.person_outline_rounded,
-              label: 'Father',
-              value: _get('ffatname'),
-            ),
-            _InfoRow(
-              icon: Icons.person_outline_rounded,
-              label: 'Mother',
-              value: _get('fmotname'),
-            ),
-            _InfoRow(
-              icon: Icons.category_outlined,
-              label: 'Category',
-              value: _get('category'),
-            ),
-          ],
+        Material(
+          color: c.surfaceBg,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+            side: BorderSide(color: c.surfaceBorder),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: Column(
+            children: [
+              for (final item in <(IconData, String, VoidCallback)>[
+                (
+                  Icons.tune_rounded,
+                  'Settings & appearance',
+                  () => Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (_) => const SettingsScreen()),
+                  ),
+                ),
+                (Icons.info_outline, 'About NSync', () => _about(context)),
+                (
+                  Icons.description_outlined,
+                  'Terms & conditions',
+                  () => Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => const TermsAndConditionsPage(),
+                    ),
+                  ),
+                ),
+                (
+                  Icons.feedback_outlined,
+                  'Help & feedback',
+                  () => launchUrl(
+                    Uri.parse('https://forms.gle/3HFozoqR4GytyTVU8'),
+                  ),
+                ),
+              ])
+                ListTile(
+                  leading: Icon(
+                    item.$1,
+                    color: c.textPrimary.withValues(alpha: .68),
+                    size: 20,
+                  ),
+                  title: Text(
+                    item.$2,
+                    style: AppTextStyles.courseName.copyWith(
+                      color: c.textPrimary,
+                    ),
+                  ),
+                  trailing: Icon(
+                    Icons.chevron_right_rounded,
+                    color: c.textMuted,
+                  ),
+                  onTap: item.$3,
+                ),
+            ],
+          ),
         ),
-
-        const SizedBox(height: 20),
-
-        // ── Academic details ───────────────────────────────────────────
-        _SectionHeader(label: 'Academic', c: c),
-        const SizedBox(height: 8),
-        _InfoCard(
-          rows: [
-            _InfoRow(
-              icon: Icons.school_outlined,
-              label: 'College',
-              value: _get('college'),
-            ),
-            _InfoRow(
-              icon: Icons.numbers_rounded,
-              label: 'USN',
-              value: _get('strRegno'),
-            ),
-            _InfoRow(
-              icon: Icons.book_outlined,
-              label: 'Programme',
-              value: _get('degree'),
-            ),
-            // _InfoRow(
-            //   icon: Icons.layers_outlined,
-            //   label: 'Semester',
-            //   value: _get('strSemester'),
-            // ),
-            _InfoRow(
-              icon: Icons.tag_rounded,
-              label: 'Degree code',
-              value: _get('fdegree'),
-            ),
-            _InfoRow(
-              icon: Icons.account_balance_outlined,
-              label: 'Fee type',
-              value: _get('feetype'),
-            ),
-          ],
-        ),
-
-        const SizedBox(height: 20),
-
-        // ── Contact ────────────────────────────────────────────────────
-        _SectionHeader(label: 'Contact', c: c),
-        const SizedBox(height: 8),
-        _InfoCard(
-          rows: [
-            _InfoRow(
-              icon: Icons.email_outlined,
-              label: 'Email',
-              value: _get('strEmail'),
-            ),
-            _InfoRow(
-              icon: Icons.phone_outlined,
-              label: 'Mobile',
-              value: _get('strMobile'),
-            ),
-            _InfoRow(
-              icon: Icons.phone_callback_outlined,
-              label: 'Parent mobile',
-              value: _get('strParentMob'),
-            ),
-          ],
+        const SizedBox(height: 16),
+        TextButton.icon(
+          onPressed: () => _confirmLogout(context),
+          style: TextButton.styleFrom(foregroundColor: c.accentRed),
+          icon: const Icon(Icons.logout_rounded, size: 19),
+          label: const Text('Log out'),
         ),
       ],
     );
@@ -217,11 +313,32 @@ class _AvatarHero extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final initials = name
+        .trim()
+        .split(RegExp(r'\s+'))
+        .where((part) => part.isNotEmpty)
+        .take(2)
+        .map((part) => part.characters.first.toUpperCase())
+        .join();
+    final fallback = Center(
+      child: Text(
+        initials,
+        style: const TextStyle(
+          color: Color(0xFFE5E1FF),
+          fontWeight: FontWeight.w700,
+          fontSize: 22,
+        ),
+      ),
+    );
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: c.surfaceBg,
-        borderRadius: BorderRadius.circular(AppDimens.radiusLg),
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFF191B31), Color(0xFF383277)],
+        ),
+        borderRadius: BorderRadius.circular(22),
         border: Border.all(color: c.surfaceBorder),
       ),
       child: Row(
@@ -233,32 +350,20 @@ class _AvatarHero extends StatelessWidget {
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(AppDimens.radiusMd),
               border: Border.all(
-                color: c.accentGreen.withOpacity(0.4),
+                color: AppColors.accentGreenDark.withValues(alpha: .4),
                 width: 2,
               ),
             ),
             child: ClipRRect(
               borderRadius: BorderRadius.circular(AppDimens.radiusMd - 2),
-              child: CachedNetworkImage(
-                imageUrl: photoUrl,
-                fit: BoxFit.cover,
-                placeholder: (_, __) => Container(
-                  color: c.surfaceBorder,
-                  child: Icon(
-                    Icons.person_rounded,
-                    color: c.textMuted,
-                    size: 32,
-                  ),
-                ),
-                errorWidget: (_, __, ___) => Container(
-                  color: c.surfaceBorder,
-                  child: Icon(
-                    Icons.person_rounded,
-                    color: c.textMuted,
-                    size: 32,
-                  ),
-                ),
-              ),
+              child: photoUrl == '—'
+                  ? fallback
+                  : CachedNetworkImage(
+                      imageUrl: photoUrl,
+                      fit: BoxFit.cover,
+                      placeholder: (_, __) => fallback,
+                      errorWidget: (_, __, ___) => fallback,
+                    ),
             ),
           ),
 
@@ -272,7 +377,7 @@ class _AvatarHero extends StatelessWidget {
                 Text(
                   name,
                   style: AppTextStyles.courseName.copyWith(
-                    color: c.textPrimary,
+                    color: Colors.white,
                     fontSize: 17,
                   ),
                 ),
@@ -284,10 +389,10 @@ class _AvatarHero extends StatelessWidget {
                     vertical: 3,
                   ),
                   decoration: BoxDecoration(
-                    color: c.accentGreen.withOpacity(0.12),
+                    color: AppColors.accentGreenDark.withValues(alpha: .12),
                     borderRadius: BorderRadius.circular(AppDimens.radiusPill),
                     border: Border.all(
-                      color: c.accentGreen.withOpacity(0.25),
+                      color: AppColors.accentGreenDark.withValues(alpha: .25),
                       width: 1,
                     ),
                   ),
@@ -296,7 +401,7 @@ class _AvatarHero extends StatelessWidget {
                     style: TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.w600,
-                      color: c.accentGreen,
+                      color: AppColors.accentGreenDark,
                       fontFamily: 'monospace',
                     ),
                   ),
@@ -304,8 +409,10 @@ class _AvatarHero extends StatelessWidget {
                 const SizedBox(height: 6),
                 Text(
                   degree,
-                  style: AppTextStyles.statLabel.copyWith(color: c.textMuted),
-                  maxLines: 2,
+                  style: AppTextStyles.statLabel.copyWith(
+                    color: Colors.white70,
+                  ),
+                  maxLines: 3,
                   overflow: TextOverflow.ellipsis,
                 ),
               ],
@@ -317,90 +424,47 @@ class _AvatarHero extends StatelessWidget {
   }
 }
 
-// ─── Exam banner ──────────────────────────────────────────────────────────────
-
-class _ExamBanner extends StatelessWidget {
-  final String examName;
-  final String examDate;
-  final AppColorSchemeExt c;
-
-  const _ExamBanner({
-    required this.examName,
-    required this.examDate,
-    required this.c,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-      decoration: BoxDecoration(
-        color: c.accentGreen.withOpacity(0.07),
-        borderRadius: BorderRadius.circular(AppDimens.radiusLg),
-        border: Border.all(color: c.accentGreen.withOpacity(0.2)),
-      ),
-      child: Row(
-        children: [
-          Icon(Icons.event_note_rounded, size: 18, color: c.accentGreen),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  examName,
-                  style: AppTextStyles.courseName.copyWith(
-                    color: c.textPrimary,
-                    fontSize: 13,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  examDate,
-                  style: AppTextStyles.statLabel.copyWith(color: c.textMuted),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-// ─── Info card ────────────────────────────────────────────────────────────────
-
 class _InfoCard extends StatelessWidget {
+  final String title;
+  final IconData icon;
   final List<_InfoRow> rows;
-  const _InfoCard({required this.rows});
-
+  const _InfoCard({
+    required this.rows,
+    required this.icon,
+    required this.title,
+  });
   @override
   Widget build(BuildContext context) {
     final c = AppColorSchemeExt.of(context);
-
-    return Container(
-      decoration: BoxDecoration(
-        color: c.surfaceBg,
-        borderRadius: BorderRadius.circular(AppDimens.radiusLg),
-        border: Border.all(color: c.surfaceBorder),
-      ),
-      child: Column(
-        children: rows.asMap().entries.map((entry) {
-          final isLast = entry.key == rows.length - 1;
-          return Column(
-            children: [
-              entry.value,
-              if (!isLast)
-                Divider(
-                  height: 1,
-                  thickness: 1,
-                  indent: 52,
-                  endIndent: 0,
-                  color: c.divider,
-                ),
-            ],
-          );
-        }).toList(),
+    final shape = RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(16),
+      side: BorderSide(color: c.surfaceBorder),
+    );
+    return Material(
+      color: c.surfaceBg,
+      shape: shape,
+      clipBehavior: Clip.antiAlias,
+      child: ExpansionTile(
+        key: PageStorageKey(title),
+        shape: shape,
+        collapsedShape: shape,
+        title: Text(
+          title,
+          style: AppTextStyles.courseName.copyWith(color: c.textPrimary),
+        ),
+        leading: Icon(
+          icon,
+          size: 20,
+          color: c.textPrimary.withValues(alpha: .68),
+        ),
+        iconColor: c.accentGreen,
+        collapsedIconColor: c.textMuted,
+        children: [
+          for (final row in rows) ...[
+            Divider(height: 1, color: c.divider),
+            row,
+          ],
+        ],
       ),
     );
   }
@@ -444,8 +508,6 @@ class _InfoRow extends StatelessWidget {
                 fontWeight: FontWeight.w500,
               ),
               textAlign: TextAlign.right,
-              overflow: TextOverflow.ellipsis,
-              maxLines: 2,
             ),
           ),
         ],
@@ -472,7 +534,7 @@ class _SectionHeader extends StatelessWidget {
           fontSize: 11,
           fontWeight: FontWeight.w600,
           letterSpacing: 1.2,
-          color: c.textMuted,
+          color: c.textPrimary.withValues(alpha: .68),
         ),
       ),
     );
