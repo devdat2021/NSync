@@ -1,8 +1,10 @@
 import 'dart:typed_data';
 import 'dart:convert';
 import 'package:dio/dio.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:bunk_analysis/data/providers/portal_scrapper.dart';
+import 'package:bunk_analysis/presentation/screens/widgets/portal_verification.dart';
 
 class FakePortal implements HttpClientAdapter {
   final calls = <RequestOptions>[];
@@ -120,5 +122,44 @@ void main() {
       api.fetchAttendance(),
       throwsA(isA<PortalSessionExpired>()),
     );
+  });
+
+  testWidgets('portal verification submits the entered CAPTCHA answer', (
+    tester,
+  ) async {
+    final api = PortalApi();
+    final fake = FakePortal();
+    api.dio.httpClientAdapter = fake;
+    bool? success;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: TextButton(
+              onPressed: () async {
+                success = await verifyPortalLogin(
+                  context,
+                  api,
+                  'phone',
+                  'password',
+                );
+              },
+              child: const Text('Verify portal'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Verify portal'));
+    await tester.pumpAndSettle();
+    expect(find.text('012345'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), '012345');
+    await tester.pump(); // Rebuild the button after the field enables it.
+    await tester.tap(find.text('Verify'));
+    await tester.pumpAndSettle();
+
+    expect(success, isTrue);
+    expect(Uri.splitQueryString(fake.form)['captcha'], '012345');
   });
 }

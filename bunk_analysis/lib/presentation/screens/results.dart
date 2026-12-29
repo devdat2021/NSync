@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../../core/constants/app_colors.dart';
 import '../../data/models/result_model.dart';
 import '../../data/providers/portal_scrapper.dart';
+import '../../data/providers/portal_debug.dart';
 import 'login_screen.dart';
 import '../../data/repositories/attendance_data.dart';
 
@@ -30,18 +31,19 @@ class _ResultsScreenState extends State<ResultsScreen> {
   Future<void> _load() async {
     try {
       final api = PortalApi();
+      watchPortal(api.dio);
       final regno = await CredentialVault.getRegno();
       final password = await CredentialVault.getPassword();
+      if (!mounted) return;
       if (regno == null || password == null) throw const PortalSessionExpired();
       final challenge = await api.captcha();
-
       final success = await api.login(
         regno: regno,
         password: password,
-        captcha: challenge.toString(),
+        captcha: challenge.text.toString(),
       );
-      if (!success) throw StateError('Portal login failed');
       if (!mounted) return;
+      if (!success) throw StateError('Portal login failed');
       _semesters = await api.fetchAllResults();
     } catch (error) {
       if (mounted) handlePortalError(context, error);
@@ -61,19 +63,20 @@ class _ResultsScreenState extends State<ResultsScreen> {
     if (!_detailsCache.containsKey(sem.examNo)) {
       try {
         final api = PortalApi();
+        watchPortal(api.dio);
         final regno = await CredentialVault.getRegno();
         final password = await CredentialVault.getPassword();
-        final challenge = await api.captcha();
-
+        if (!mounted) return;
         if (regno == null || password == null)
           throw const PortalSessionExpired();
+        final challenge = await api.captcha();
         final success = await api.login(
           regno: regno,
           password: password,
-          captcha: challenge.toString(),
+          captcha: challenge.text.toString(),
         );
-        if (!success) throw StateError('Portal login failed');
         if (!mounted) return;
+        if (!success) throw StateError('Portal login failed');
         final profile = await LocalCache.getProfile();
         final code = profile['fdegree']?.toString().trim() ?? '';
         final name = profile['degree']?.toString().trim() ?? '';

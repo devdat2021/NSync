@@ -46,11 +46,12 @@ class _SplashGatekeeperState extends State<SplashGatekeeper> {
       final password = await CredentialVault.getPassword();
       if (number != null && password != null && mounted) {
         final api = PortalApi();
+        if (!mounted) return;
         final challenge = await api.captcha();
         final success = await api.login(
           regno: number,
           password: password,
-          captcha: challenge.toString(),
+          captcha: challenge.text.toString(),
         );
         if (success) {
           if (await AccessControlService.isBlocked(number)) {

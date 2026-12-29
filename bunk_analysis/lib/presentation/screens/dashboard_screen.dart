@@ -120,15 +120,16 @@ class _MyHomePageState extends State<HomePage> {
     try {
       final regno = await CredentialVault.getRegno();
       final password = await CredentialVault.getPassword();
+      if (!mounted) return;
       if (regno == null || password == null) throw const PortalSessionExpired();
       final challenge = await api.captcha();
       final success = await api.login(
         regno: regno,
         password: password,
-        captcha: challenge.toString(),
+        captcha: challenge.text.toString(),
       );
-      if (!success) throw StateError('Portal login failed');
       if (!mounted) return;
+      if (!success) throw StateError('Portal login failed');
       final attendance = await api.fetchAttendance();
       if (mounted && !_loggingOut) await LocalCache.saveAttendance(attendance);
     } catch (error) {

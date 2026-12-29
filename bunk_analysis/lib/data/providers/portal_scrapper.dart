@@ -4,6 +4,7 @@ import 'package:dio/dio.dart';
 import 'package:dio_cookie_manager/dio_cookie_manager.dart';
 import 'package:cookie_jar/cookie_jar.dart';
 import '../models/result_model.dart';
+import '../models/ia_marks.dart';
 import '../repositories/result_data.dart';
 
 typedef Challenge = ({String? text, Uint8List? bytes});
@@ -170,6 +171,14 @@ class PortalApi {
     if (data['data'] is! List)
       throw const FormatException('Invalid attendance');
     return data;
+  }
+
+  Future<List<IaSubject>> fetchIaMarks() async {
+    final response = await _get('/app.php', {
+      'a': 'viewIaMarksNew',
+      'univcode': '049',
+    });
+    return parseIaMarks(response);
   }
 
   Future<List<SemesterSummary>> fetchAllResults() async {

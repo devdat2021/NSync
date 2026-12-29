@@ -3,6 +3,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:flutter/gestures.dart';
 import 'presentation/screens/settings.dart';
 import 'presentation/screens/results.dart';
+import 'presentation/screens/ia_marks.dart';
 import 'presentation/screens/profile.dart';
 import 'core/constants/app_colors.dart';
 
@@ -66,6 +67,16 @@ class CustomSideBar extends StatelessWidget {
                         ),
                       );
                     },
+                  ),
+                  const SizedBox(height: 8),
+                  _buildNavTile(
+                    context,
+                    icon: Icons.fact_check_outlined,
+                    title: 'IA Marks',
+                    onTap: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(builder: (_) => const IaMarksScreen()),
+                    ),
                   ),
                   const SizedBox(height: 8),
                   _buildNavTile(

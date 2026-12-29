@@ -2,8 +2,10 @@ import '../../core/security/access_control.dart';
 import 'block_access.dart';
 import 'widgets/portal_verification.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart' show kDebugMode;
 import '../../core/security/credential_vault.dart';
 import '../../data/providers/portal_scrapper.dart';
+import '../../data/providers/portal_debug.dart';
 import 'dashboard_screen.dart';
 import '../../data/repositories/attendance_data.dart';
 import '../../utils/analytics.dart';
@@ -39,8 +41,10 @@ class _LoginScreenState extends State<LoginScreen> {
     final regno = _regnoController.text.trim();
     final password = _passwordController.text;
     final api = PortalApi();
+    watchPortal(api.dio, manual: true);
     try {
       final success = await verifyPortalLogin(context, api, regno, password);
+      if (kDebugMode) debugPrint('[NSync] Manual login accepted=$success');
       if (!mounted || success == null) return;
       if (!success) {
         ScaffoldMessenger.of(context).showSnackBar(
