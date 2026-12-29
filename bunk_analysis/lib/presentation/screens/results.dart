@@ -1,3 +1,4 @@
+import '../../core/security/credential_vault.dart';
 // lib/presentation/screens/results_screen.dart
 
 import 'package:flutter/material.dart';
@@ -28,7 +29,19 @@ class _ResultsScreenState extends State<ResultsScreen> {
 
   Future<void> _load() async {
     try {
-      final api = PortalApi.active ?? (throw const PortalSessionExpired());
+      final api = PortalApi();
+      final regno = await CredentialVault.getRegno();
+      final password = await CredentialVault.getPassword();
+      if (regno == null || password == null) throw const PortalSessionExpired();
+      final challenge = await api.captcha();
+
+      final success = await api.login(
+        regno: regno,
+        password: password,
+        captcha: challenge.toString(),
+      );
+      if (!success) throw StateError('Portal login failed');
+      if (!mounted) return;
       _semesters = await api.fetchAllResults();
     } catch (error) {
       if (mounted) handlePortalError(context, error);
@@ -47,7 +60,20 @@ class _ResultsScreenState extends State<ResultsScreen> {
 
     if (!_detailsCache.containsKey(sem.examNo)) {
       try {
-        final api = PortalApi.active ?? (throw const PortalSessionExpired());
+        final api = PortalApi();
+        final regno = await CredentialVault.getRegno();
+        final password = await CredentialVault.getPassword();
+        final challenge = await api.captcha();
+
+        if (regno == null || password == null)
+          throw const PortalSessionExpired();
+        final success = await api.login(
+          regno: regno,
+          password: password,
+          captcha: challenge.toString(),
+        );
+        if (!success) throw StateError('Portal login failed');
+        if (!mounted) return;
         final profile = await LocalCache.getProfile();
         final code = profile['fdegree']?.toString().trim() ?? '';
         final name = profile['degree']?.toString().trim() ?? '';
@@ -85,6 +111,16 @@ class _ResultsScreenState extends State<ResultsScreen> {
       ),
       body: _loading
           ? Center(child: CircularProgressIndicator(color: c.accentGreen))
+          : _semesters.isEmpty
+          ? Center(
+              child: TextButton(
+                onPressed: () {
+                  setState(() => _loading = true);
+                  _load();
+                },
+                child: const Text('Reload results'),
+              ),
+            )
           : ListView.builder(
               padding: const EdgeInsets.all(16),
               itemCount: _semesters.length,
@@ -295,7 +331,7 @@ class _SubjectRow extends StatelessWidget {
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    '${subject.total}',
+                    subject.total?.toString() ?? '—',
                     style: TextStyle(
                       fontSize: 20,
                       fontWeight: FontWeight.w800,

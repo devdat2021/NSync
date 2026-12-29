@@ -1,7 +1,6 @@
 import '../../core/security/credential_vault.dart';
 import '../../core/security/access_control.dart';
 import '../../data/providers/portal_scrapper.dart';
-import '../../data/repositories/attendance_data.dart';
 import 'dashboard_screen.dart';
 import 'block_access.dart';
 import 'package:flutter/material.dart';
@@ -41,11 +40,19 @@ class _SplashGatekeeperState extends State<SplashGatekeeper> {
     }
 
     try {
+      // Remove the obsolete session from earlier builds.
+      await CredentialVault.storage.delete(key: 'portal_session_v1');
       final number = await CredentialVault.getRegno();
-      if (number != null) {
+      final password = await CredentialVault.getPassword();
+      if (number != null && password != null && mounted) {
         final api = PortalApi();
-        final profile = await api.restoreSession(number);
-        if (profile != null) {
+        final challenge = await api.captcha();
+        final success = await api.login(
+          regno: number,
+          password: password,
+          captcha: challenge.toString(),
+        );
+        if (success) {
           if (await AccessControlService.isBlocked(number)) {
             await CredentialVault.clearCredentials();
             if (mounted)
@@ -55,9 +62,7 @@ class _SplashGatekeeperState extends State<SplashGatekeeper> {
               );
             return;
           }
-          await LocalCache.saveProfile(profile);
           if (!mounted) return;
-          PortalApi.active = api;
           Navigator.pushReplacement(
             context,
             MaterialPageRoute(builder: (_) => const HomePage(title: 'NSync')),
@@ -66,7 +71,7 @@ class _SplashGatekeeperState extends State<SplashGatekeeper> {
         }
       }
     } catch (_) {
-      // A network error does not invalidate the stored session.
+      // Let the user retry from the sign-in screen.
     }
     if (mounted) goToLogin();
   }

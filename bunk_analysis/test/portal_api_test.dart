@@ -1,4 +1,3 @@
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'dart:typed_data';
 import 'dart:convert';
 import 'package:dio/dio.dart';
@@ -29,7 +28,9 @@ class FakePortal implements HttpClientAdapter {
         },
       );
     }
-    expect(request.headers['cookie'], 'PHPSESSID=sample');
+    if (request.headers['cookie'] != 'PHPSESSID=sample') {
+      throw StateError('Missing verification cookie');
+    }
     if (expired) return ResponseBody.fromString('<html>login</html>', 200);
     if (stream != null)
       form = utf8.decode(await stream.expand((v) => v).toList());
@@ -58,27 +59,19 @@ class FakePortal implements HttpClientAdapter {
 }
 
 void main() {
-  TestWidgetsFlutterBinding.ensureInitialized();
-  setUp(() => FlutterSecureStorage.setMockInitialValues({}));
-  test('restores a validated session and clears it after expiry', () async {
-    final fake = FakePortal();
-    final first = PortalApi();
-    first.dio.httpClientAdapter = fake;
-    await first.captcha();
-    await first.login(regno: 'phone', password: 'test', captcha: '012345');
-    final profile = await first.profile();
-    await first.rememberSession('phone', profile['strRegno']);
-    fake.calls.clear();
-    final next = PortalApi();
-    next.dio.httpClientAdapter = fake;
-    expect(await next.restoreSession('phone'), profile);
-    expect(fake.calls.single.uri.path, '/src/profile.php');
-    fake.expired = true;
-    expect(await next.restoreSession('phone'), isNull);
-    fake.calls.clear();
-    expect(await next.restoreSession('phone'), isNull);
-    expect(fake.calls, isEmpty);
-  });
+  test(
+    'placeholder does not submit credentials without verification',
+    () async {
+      final api = PortalApi();
+      final fake = FakePortal();
+      api.dio.httpClientAdapter = fake;
+      expect(
+        await api.login(regno: 'phone', password: 'test', captcha: '0000'),
+        false,
+      );
+      expect(fake.calls, isEmpty);
+    },
+  );
   test('CAPTCHA cookie is reused for login and student requests', () async {
     final api = PortalApi();
     final fake = FakePortal();

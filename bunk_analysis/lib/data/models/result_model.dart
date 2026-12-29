@@ -36,6 +36,7 @@ class SubjectResult {
   final String subjectCode;
   final int? seeMarks;
   final int? cieMarks;
+  final int? reportedTotal;
   final bool isPractical;
 
   const SubjectResult({
@@ -43,8 +44,13 @@ class SubjectResult {
     required this.subjectCode,
     this.seeMarks,
     this.cieMarks,
+    this.reportedTotal,
     required this.isPractical,
   });
 
-  int get total => (seeMarks ?? 0) + (cieMarks ?? 0);
+  int? get total =>
+      reportedTotal ??
+      (seeMarks == null && cieMarks == null
+          ? null
+          : (seeMarks ?? 0) + (cieMarks ?? 0));
 }

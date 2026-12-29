@@ -1,5 +1,3 @@
-import 'dart:io' show Cookie;
-import '../../core/security/credential_vault.dart';
 import 'dart:convert';
 import 'dart:typed_data';
 import 'package:dio/dio.dart';
@@ -11,7 +9,6 @@ import '../repositories/result_data.dart';
 typedef Challenge = ({String? text, Uint8List? bytes});
 
 class PortalApi {
-  static PortalApi? active;
   late final Dio dio;
   final _cookies = CookieJar();
   bool _challengeReady = false;
@@ -27,31 +24,6 @@ class PortalApi {
     );
 
     dio.interceptors.add(CookieManager(_cookies));
-  }
-
-  static const _sessionKey = 'portal_session_v1';
-  static Future<void> forgetSession() =>
-      CredentialVault.storage.delete(key: _sessionKey);
-
-  // Only called after the portal accepts sign-in and returns this student's profile.
-  Future<void> rememberSession(String account, String student) async {
-    final cookies = await _cookies.loadForRequest(
-      Uri.parse(dio.options.baseUrl + '/app.php'),
-    );
-    for (final cookie in cookies) {
-      if (cookie.name != 'PHPSESSID' || cookie.value.isEmpty) continue;
-      await CredentialVault.storage.write(
-        key: _sessionKey,
-        value: jsonEncode({
-          'account': account,
-          'student': student,
-          'id': cookie.value,
-          'expires': cookie.expires?.millisecondsSinceEpoch,
-        }),
-      );
-      return;
-    }
-    await forgetSession();
   }
 
   Future<String?> fetchCaptcha() async {
@@ -103,37 +75,6 @@ class PortalApi {
       return null;
     } catch (e) {
       print('Captcha error: $e');
-      return null;
-    }
-  }
-
-  Future<Map<String, dynamic>?> restoreSession(String account) async {
-    final raw = await CredentialVault.storage.read(key: _sessionKey);
-    if (raw == null) return null;
-    try {
-      final record = jsonDecode(raw);
-      if (record is! Map ||
-          record['account'] != account ||
-          record['id'] is! String ||
-          (record['expires'] != null &&
-              record['expires'] <= DateTime.now().millisecondsSinceEpoch)) {
-        throw const PortalSessionExpired();
-      }
-      final cookie = Cookie('PHPSESSID', record['id'])
-        ..path = '/'
-        ..secure = true
-        ..httpOnly = true;
-      await _cookies.saveFromResponse(Uri.parse(dio.options.baseUrl + '/'), [
-        cookie,
-      ]);
-      final current = await profile();
-      if (current['strRegno'] != record['student'])
-        throw const PortalSessionExpired();
-      await rememberSession(account, current['strRegno']);
-      return current;
-    } on PortalSessionExpired {
-      await forgetSession();
-      await _cookies.deleteAll();
       return null;
     }
   }
@@ -254,7 +195,7 @@ class PortalApi {
       'regno': regno,
       'degree': degree,
     });
-    return parseSubjectResults(body['data'] as Map<String, dynamic>);
+    return parseSemesterResults(body);
   }
 }
 

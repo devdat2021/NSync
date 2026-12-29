@@ -61,13 +61,10 @@ class _LoginScreenState extends State<LoginScreen> {
       }
       final profile = await api.profile();
       final attendance = await api.fetchAttendance();
-      await PortalApi.forgetSession();
       await LocalCache.saveProfile(profile);
       await LocalCache.saveAttendance(attendance);
       await CredentialVault.saveCredentials(regno: regno, password: password);
-      await api.rememberSession(regno, profile['strRegno']);
       if (!mounted) return;
-      PortalApi.active = api;
       AnalyticsService.logLogin();
       Navigator.pushReplacement(
         context,
@@ -494,8 +491,6 @@ class _InputField extends StatelessWidget {
 void handlePortalError(BuildContext context, Object error) {
   final expired = error is PortalSessionExpired;
   if (expired) {
-    PortalApi.active = null;
-    PortalApi.forgetSession();
     Navigator.of(context).pushAndRemoveUntil(
       MaterialPageRoute(builder: (_) => const LoginScreen()),
       (_) => false,

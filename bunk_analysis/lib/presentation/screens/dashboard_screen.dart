@@ -115,12 +115,22 @@ class _MyHomePageState extends State<HomePage> {
   }
 
   Future<void> _fetchAndSaveAttendance() async {
-    final api = PortalApi.active;
-    if (api == null) return;
+    if (!mounted) return;
+    final api = PortalApi();
     try {
+      final regno = await CredentialVault.getRegno();
+      final password = await CredentialVault.getPassword();
+      if (regno == null || password == null) throw const PortalSessionExpired();
+      final challenge = await api.captcha();
+      final success = await api.login(
+        regno: regno,
+        password: password,
+        captcha: challenge.toString(),
+      );
+      if (!success) throw StateError('Portal login failed');
+      if (!mounted) return;
       final attendance = await api.fetchAttendance();
-      if (mounted && PortalApi.active == api)
-        await LocalCache.saveAttendance(attendance);
+      if (mounted && !_loggingOut) await LocalCache.saveAttendance(attendance);
     } catch (error) {
       if (mounted) handlePortalError(context, error);
     }
@@ -133,13 +143,14 @@ class _MyHomePageState extends State<HomePage> {
     Navigator.of(context).pop();
   }
 
+  bool _loggingOut = false;
   void _handleLogout() async {
+    _loggingOut = true;
     await AnalyticsService.logLogout();
     Navigator.of(context).pop();
     ScaffoldMessenger.of(
       context,
     ).showSnackBar(const SnackBar(content: Text('Logging off..')));
-    PortalApi.active = null;
     await CredentialVault.clearCredentials();
     await LocalCache.clearCache();
     if (!mounted) return;
